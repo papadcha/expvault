@@ -45,7 +45,7 @@ def get_config():
     return _load()
 
 
-def save_config(paths: list, max_keep: int = 30):
+def save_config(paths: list, max_keep: int = 30, backup_on_exit=None):
     try:
         max_keep = int(max_keep)
     except (TypeError, ValueError):
@@ -55,6 +55,8 @@ def save_config(paths: list, max_keep: int = 30):
     cfg = _load()
     cfg['paths']    = paths
     cfg['max_keep'] = max_keep
+    if backup_on_exit is not None:
+        cfg['backup_on_exit'] = bool(backup_on_exit)
     _save(cfg)
     return cfg
 

@@ -416,10 +416,17 @@ function createWindow() {
     e.preventDefault();
 
     (async () => {
+      // Dev mode (npm start): ποτέ backup στην έξοδο — αλλιώς δεκάδες δοκιμαστικά
+      // κλεισίματα την ημέρα εκτοπίζουν (max_keep) τα πραγματικά backups.
+      // Επιπλέον, ο χρήστης μπορεί να το κλείσει από τη σελίδα Backup (backup_on_exit).
       let hasPaths = false;
       try {
         const cfg = await callPython('get_backup_config');
-        hasPaths = Array.isArray(cfg?.paths) && cfg.paths.some(p => p);
+        // EXPVAULT_FORCE_EXIT_BACKUP=1 → επιτρέπει το backup στην έξοδο και σε dev
+        // (για έλεγχο του handler του κλεισίματος χωρίς build).
+        const allowExitBackup = app.isPackaged || process.env.EXPVAULT_FORCE_EXIT_BACKUP === '1';
+        hasPaths = allowExitBackup && cfg?.backup_on_exit !== false &&
+                   Array.isArray(cfg?.paths) && cfg.paths.some(p => p);
       } catch {}
 
       if (hasPaths) {

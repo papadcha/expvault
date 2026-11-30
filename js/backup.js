@@ -11,6 +11,7 @@ export async function loadBackupPage() {
     document.getElementById('bk-path0').value = paths[0] ?? '';
     document.getElementById('bk-path1').value = paths[1] ?? '';
     document.getElementById('bk-maxkeep').value = cfg.max_keep ?? 30;
+    document.getElementById('bk-onexit').checked = cfg.backup_on_exit !== false;
 
     // Show available rclone remotes as clickable chips
     const remotesEl = document.getElementById('bk-remotes');
@@ -178,7 +179,8 @@ export async function bkSave() {
   ];
   const maxKeep = parseInt(document.getElementById('bk-maxkeep').value) || 30;
   try {
-    await py('save_backup_config', { paths, max_keep: maxKeep });
+    const backupOnExit = document.getElementById('bk-onexit').checked;
+    await py('save_backup_config', { paths, max_keep: maxKeep, backup_on_exit: backupOnExit });
     alert('Οι ρυθμίσεις αποθηκεύτηκαν.');
     loadBackupPage();
   } catch (e) {
