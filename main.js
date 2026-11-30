@@ -206,7 +206,7 @@ function setupIPC() {
   ipcMain.handle('open-adeia-file-dialog', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       title: 'Αντίγραφο άδειας',
-      filters: [{ name: 'PDF ή εικόνα', extensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'] }],
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
       properties: ['openFile'],
     });
     return canceled ? null : filePaths[0];

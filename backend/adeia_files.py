@@ -1,4 +1,4 @@
-"""Αντίγραφο (σκαναρισμένο PDF/εικόνα) της άδειας, αποθηκευμένο τοπικά.
+"""Αντίγραφο (σκαναρισμένο πολυσέλιδο PDF) της άδειας, αποθηκευμένο τοπικά.
 
 Το αρχείο αντιγράφεται στον φάκελο δεδομένων (`<data_dir>/adeies/`) με όνομα που βγαίνει από το id της άδειας
 (`adeia_<id>.<ext>`), και η βάση κρατά μόνο το όνομα αρχείου (`adeies.adeia_arxeio`). Έτσι η προεπισκόπηση δεν
@@ -11,7 +11,7 @@ import shutil
 
 import database
 
-ALLOWED_EXT = {'.pdf', '.png', '.jpg', '.jpeg', '.webp'}
+ALLOWED_EXT = {'.pdf'}
 MAX_BYTES = 30 * 1024 * 1024  # 30 MB
 
 
@@ -47,9 +47,12 @@ def attach(adeia_id: int, src_path: str) -> dict:
         raise ValueError('Το αρχείο δεν βρέθηκε.')
     ext = os.path.splitext(src_path)[1].lower()
     if ext not in ALLOWED_EXT:
-        raise ValueError('Επιτρέπονται μόνο PDF και εικόνες (png, jpg, webp).')
+        raise ValueError('Επιτρέπεται μόνο αρχείο PDF.')
     if os.path.getsize(src_path) > MAX_BYTES:
         raise ValueError('Το αρχείο ξεπερνά τα 30 MB.')
+    with open(src_path, 'rb') as fh:
+        if fh.read(5) != b'%PDF-':
+            raise ValueError('Το αρχείο δεν είναι έγκυρο PDF.')
     if not database.get_adeia_exists(adeia_id):
         raise ValueError('Η άδεια δεν υπάρχει.')
 

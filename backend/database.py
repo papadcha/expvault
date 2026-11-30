@@ -397,7 +397,7 @@ def delete_promitheftis(id):
 
 def get_all_adeies():
     with get_db() as conn:
-        return [dict(r) for r in conn.execute("SELECT * FROM adeies ORDER BY arithmos_adeias").fetchall()]
+        return [dict(r) for r in conn.execute("SELECT a.*, (SELECT COUNT(*) FROM adeia_ylika ay WHERE ay.adeia_id = a.id) AS plithos_posotiton FROM adeies a ORDER BY a.arithmos_adeias").fetchall()]
 
 def add_adeia(arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdosis=None, imerominia_lixis=None):
     with get_db() as conn:

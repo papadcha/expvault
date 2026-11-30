@@ -16,8 +16,18 @@ function currentAdeiaNumber() {
 export async function refreshAdeiaFileSection(adeiaId = currentAdeiaId()) {
   const section = document.getElementById('adeia-file-section');
   if (!section) return;
-  if (!adeiaId) { section.style.display = 'none'; return; }
-  section.style.display = '';
+  const forEl = document.getElementById('adeia-file-for');
+  if (forEl) forEl.textContent = adeiaId ? `— άδεια ${currentAdeiaNumber()}` : '';
+  if (!adeiaId) {
+    const st = document.getElementById('adeia-file-status');
+    st.textContent = 'Επιλέξτε μια άδεια από τη λίστα για να επισυνάψετε ή να δείτε το αντίγραφό της.';
+    st.style.color = 'var(--muted)';
+    document.getElementById('adeia-file-attach').style.display = 'none';
+    document.getElementById('adeia-file-preview').style.display = 'none';
+    document.getElementById('adeia-file-remove').style.display = 'none';
+    return;
+  }
+  document.getElementById('adeia-file-attach').style.display = '';
 
   const status  = document.getElementById('adeia-file-status');
   const preview = document.getElementById('adeia-file-preview');
@@ -31,15 +41,15 @@ export async function refreshAdeiaFileSection(adeiaId = currentAdeiaId()) {
     const kb = Math.max(1, Math.round((f.size || 0) / 1024));
     status.textContent = `📎 ${f.name} (${kb} KB)`;
     status.style.color = 'var(--text)';
-    attach.textContent = '🔄 Αντικατάσταση';
+    attach.textContent = '🔄 Αντικατάσταση PDF';
   } else if (f.missing) {
     status.textContent = `⚠️ Το αρχείο ${f.name} δεν βρέθηκε στον φάκελο δεδομένων — επισυνάψτε το ξανά.`;
     status.style.color = '#b45309';
-    attach.textContent = '📎 Επισύναψη';
+    attach.textContent = '📎 Επισύναψη PDF';
   } else {
     status.textContent = 'Δεν έχει επισυναφθεί αντίγραφο.';
     status.style.color = 'var(--muted)';
-    attach.textContent = '📎 Επισύναψη';
+    attach.textContent = '📎 Επισύναψη PDF';
   }
   preview.style.display = f.exists ? '' : 'none';
   remove.style.display  = f.exists || f.missing ? '' : 'none';
@@ -47,29 +57,38 @@ export async function refreshAdeiaFileSection(adeiaId = currentAdeiaId()) {
 
 export async function adeiaAttachFile() {
   const id = currentAdeiaId();
-  if (!id) { alert('Αποθηκεύστε πρώτα την άδεια και ανοίξτε την για επεξεργασία.'); return; }
+  if (!id) { alert('Επιλέξτε πρώτα μια άδεια από τη λίστα.'); return; }
   const src = await window.api.openAdeiaFile();
   if (!src) return;
   try {
     await py('attach_adeia_file', { adeia_id: id, source_path: src });
     await refreshAdeiaFileSection(id);
+    document.dispatchEvent(new CustomEvent('adeia-files-changed'));
     alert('Το αντίγραφο της άδειας αποθηκεύτηκε.');
   } catch (e) {
     alert('Σφάλμα: ' + e.message);
   }
 }
 
-export async function adeiaPreviewFile() {
-  const id = currentAdeiaId();
-  if (!id) return;
+export async function adeiaPreviewById(id, number) {
   try {
     const f = await py('get_adeia_file', { adeia_id: id });
-    if (!f.exists) { await refreshAdeiaFileSection(id); alert('Το αρχείο δεν βρέθηκε.'); return; }
-    const r = await window.api.openAdeiaPreview(f.path, currentAdeiaNumber());
+    if (!f.exists) {
+      alert('Το αρχείο δεν βρέθηκε.');
+      document.dispatchEvent(new CustomEvent('adeia-files-changed'));
+      return;
+    }
+    const r = await window.api.openAdeiaPreview(f.path, number || '');
     if (!r?.ok) alert('Σφάλμα: ' + (r?.error || 'δεν άνοιξε η προεπισκόπηση'));
   } catch (e) {
     alert('Σφάλμα: ' + e.message);
   }
+}
+
+// Κουμπί «Προεπισκόπηση» στην ενότητα κάτω από τη λίστα — για την επιλεγμένη άδεια
+export async function adeiaPreviewFile() {
+  const id = currentAdeiaId();
+  if (id) await adeiaPreviewById(id, currentAdeiaNumber());
 }
 
 export function adeiaRemoveFile() {
@@ -79,6 +98,7 @@ export function adeiaRemoveFile() {
     try {
       await py('remove_adeia_file', { adeia_id: id });
       await refreshAdeiaFileSection(id);
+      document.dispatchEvent(new CustomEvent('adeia-files-changed'));
     } catch (e) {
       alert('Σφάλμα: ' + e.message);
     }

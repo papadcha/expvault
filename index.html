@@ -690,18 +690,6 @@
           <button class="btn btn-danger btn-sm" id="adeia-del-btn" onclick="deleteAdeia()" style="display:none;">🗑 Διαγραφή</button>
         </div>
 
-        <!-- Αντίγραφο άδειας (σκαν) — εμφανίζεται μόνο κατά επεξεργασία -->
-        <div id="adeia-file-section" style="display:none;margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
-          <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Αντίγραφο Άδειας</div>
-          <div id="adeia-file-status" style="font-size:12px;margin-bottom:8px;color:var(--muted);"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-outline btn-sm" id="adeia-file-attach" onclick="adeiaAttachFile()">📎 Επισύναψη</button>
-            <button class="btn btn-outline btn-sm" id="adeia-file-preview" onclick="adeiaPreviewFile()" style="display:none;">👁 Προεπισκόπηση</button>
-            <button class="btn btn-danger btn-sm" id="adeia-file-remove" onclick="adeiaRemoveFile()" style="display:none;">🗑 Αφαίρεση</button>
-          </div>
-          <div style="font-size:11px;color:var(--muted);margin-top:6px;">PDF ή εικόνα (έως 30 MB). Η προεπισκόπηση ανοίγει σε ξεχωριστό παράθυρο. Το αρχείο δεν περιλαμβάνεται στο backup.</div>
-        </div>
-
         <!-- Εγκεκριμένες ποσότητες — εμφανίζεται μόνο κατά επεξεργασία -->
         <div id="adeia-ylika-section" style="display:none;margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
           <div style="font-weight:600;font-size:13px;margin-bottom:8px;">Εγκεκριμένες Ποσότητες</div>
@@ -737,9 +725,21 @@
           </div>
         </div>
       </div>
-      <div class="card">
+      <div class="card" style="display:flex;flex-direction:column;">
         <div class="card-title">Λίστα Αδειών</div>
         <table><thead><tr><th>Αρ. Άδειας</th><th>Περιγραφή</th><th>Συντομογραφία</th><th>Λήξη</th></tr></thead><tbody id="adeia-body"></tbody></table>
+
+        <!-- Αντίγραφο άδειας (πολυσέλιδο PDF) — για την άδεια που είναι επιλεγμένη στη λίστα -->
+        <div id="adeia-file-section" style="margin-top:auto;border-top:1px solid var(--border);padding-top:12px;">
+          <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Αντίγραφο Άδειας <span id="adeia-file-for" style="font-weight:400;color:var(--muted);"></span></div>
+          <div id="adeia-file-status" style="font-size:12px;margin-bottom:8px;color:var(--muted);"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="adeia-file-attach" onclick="adeiaAttachFile()">📎 Επισύναψη PDF</button>
+            <button class="btn btn-outline btn-sm" id="adeia-file-preview" onclick="adeiaPreviewFile()" style="display:none;">👁 Προεπισκόπηση</button>
+            <button class="btn btn-danger btn-sm" id="adeia-file-remove" onclick="adeiaRemoveFile()" style="display:none;">🗑 Αφαίρεση</button>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:6px;">Ένα πολυσέλιδο PDF ανά άδεια (έως 30 MB). Η προεπισκόπηση ανοίγει σε ξεχωριστό παράθυρο — και με κλικ στη γραμμή της άδειας στη λίστα (πράσινα γράμματα: σε ισχύ, κόκκινα: ληγμένη· χρωματίζονται μόνο άδειες με αντίγραφο και καταχωρημένες ποσότητες). Το αρχείο δεν περιλαμβάνεται στο backup.</div>
+        </div>
       </div>
     </div>
   </div>

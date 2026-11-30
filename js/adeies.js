@@ -1,7 +1,7 @@
 import { escapeHtml, py, fmtDate, _lock } from './utils.js';
 import { allYlika, allAdeies, setYlika, setAdeies } from './state.js';
 import { confirmDelete } from './delete-confirm.js';
-import { refreshAdeiaFileSection } from './adeia-copy.js';
+import { refreshAdeiaFileSection, adeiaPreviewById } from './adeia-copy.js';
 
 // ── ΑΔΕΙΕΣ ───────────────────────────────────────────────────────────────────
 export async function loadAdeies() {
@@ -14,17 +14,31 @@ export async function loadAdeies() {
       allYlika.map(y => `<option value="${y.id}">${escapeHtml(y.onoma)}${y.diatomi_mm?` (${escapeHtml(y.diatomi_mm)}mm)`:''} — ${escapeHtml(y.monada_metrisis)}</option>`).join('');
   }
   const body=document.getElementById('adeia-body');
-  body.innerHTML=allAdeies.map(a=>`<tr style="cursor:pointer" data-id="${a.id}">
-    <td><strong>${escapeHtml(a.arithmos_adeias)}</strong>${a.adeia_arxeio ? ' <span title="Έχει επισυναφθεί αντίγραφο">📎</span>' : ''}</td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
+  // Χρώμα κειμένου γραμμής: μόνο άδειες με αντίγραφο ΚΑΙ καταχωρημένες ποσότητες — πράσινο σε ισχύ, κόκκινο ληγμένη.
+  // Οι υπόλοιπες δεν χρωματίζονται. Κλικ σε χρωματισμένη γραμμή ανοίγει και το αντίγραφο.
+  const rowState = a => {
+    if (!a.adeia_arxeio || !(a.plithos_posotiton > 0)) return null;
+    const d = daysUntil(a.imerominia_lixis);
+    return d !== null && d < 0 ? 'expired' : 'valid';
+  };
+  body.innerHTML=allAdeies.map(a=>{
+    const st = rowState(a);
+    const bg = st === 'valid' ? 'color:var(--status-ok);font-weight:600;' : st === 'expired' ? 'color:#dc2626;font-weight:600;' : '';
+    const tip = st === 'valid' ? 'Σε ισχύ — κλικ για προβολή του εντύπου' : st === 'expired' ? 'Ληγμένη — κλικ για προβολή του εντύπου' : '';
+    return `<tr style="cursor:pointer;${bg}" data-id="${a.id}" ${tip ? `title="${tip}"` : ''}>
+    <td><strong>${escapeHtml(a.arithmos_adeias)}</strong></td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
     <td style="white-space:nowrap">${a.imerominia_lixis ? fmtDate(a.imerominia_lixis) : '—'}</td>
-  </tr>`).join('')||'<tr><td colspan="4" style="padding:20px;color:var(--muted)">Δεν υπάρχουν</td></tr>';
+  </tr>`;}).join('')||'<tr><td colspan="4" style="padding:20px;color:var(--muted)">Δεν υπάρχουν</td></tr>';
   body.querySelectorAll('tr[data-id]').forEach(tr => {
     tr.addEventListener('click', () => {
       const a = allAdeies.find(x => x.id === parseInt(tr.dataset.id));
-      if (a) fillAdeiaForm(a);
+      if (!a) return;
+      fillAdeiaForm(a);
+      if (rowState(a)) adeiaPreviewById(a.id, a.arithmos_adeias);
     });
   });
   renderAdeiaExpiryBadge(getActiveAdeia(allAdeies));
+  await refreshAdeiaFileSection();   // ενότητα «Αντίγραφο Άδειας»: μήνυμα επιλογής ή κατάσταση της επιλεγμένης άδειας
 }
 
 // ── ΆΔΕΙΕΣ: ΥΠΕΝΘΥΜΙΣΗ ΛΗΞΗΣ ─────────────────────────────────────────────────
@@ -103,6 +117,9 @@ export async function checkAdeiaExpiryOnStartup() {
     console.error('[Adeia Expiry] startup check failed:', e);
   }
 }
+
+// Όταν επισυνάπτεται/αφαιρείται αντίγραφο (js/adeia-copy.js) ξαναφορτώνεται η λίστα, ώστε να αλλάξει το χρώμα της γραμμής.
+document.addEventListener('adeia-files-changed', () => { if (document.getElementById('adeia-body')) loadAdeies(); });
 
 export async function fillAdeiaForm(a) {
   document.getElementById('adeia-edit-id').value=a.id;
