@@ -1,6 +1,7 @@
 import { escapeHtml, py, fmtDate, _lock } from './utils.js';
 import { allYlika, allAdeies, setYlika, setAdeies } from './state.js';
 import { confirmDelete } from './delete-confirm.js';
+import { refreshAdeiaFileSection } from './adeia-copy.js';
 
 // ── ΑΔΕΙΕΣ ───────────────────────────────────────────────────────────────────
 export async function loadAdeies() {
@@ -14,7 +15,7 @@ export async function loadAdeies() {
   }
   const body=document.getElementById('adeia-body');
   body.innerHTML=allAdeies.map(a=>`<tr style="cursor:pointer" data-id="${a.id}">
-    <td><strong>${escapeHtml(a.arithmos_adeias)}</strong></td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
+    <td><strong>${escapeHtml(a.arithmos_adeias)}</strong>${a.adeia_arxeio ? ' <span title="Έχει επισυναφθεί αντίγραφο">📎</span>' : ''}</td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
     <td style="white-space:nowrap">${a.imerominia_lixis ? fmtDate(a.imerominia_lixis) : '—'}</td>
   </tr>`).join('')||'<tr><td colspan="4" style="padding:20px;color:var(--muted)">Δεν υπάρχουν</td></tr>';
   body.querySelectorAll('tr[data-id]').forEach(tr => {
@@ -113,6 +114,7 @@ export async function fillAdeiaForm(a) {
   document.getElementById('adeia-lixis').value=a.imerominia_lixis||'';
   document.getElementById('adeia-del-btn').style.display='inline-flex';
   document.getElementById('adeia-ylika-section').style.display='';
+  await refreshAdeiaFileSection(a.id);
   await loadAdeiaYlika(a.id);
 }
 
@@ -196,4 +198,5 @@ export function clearAdeiaForm() {
   document.getElementById('adeia-del-btn').style.display='none';
   document.getElementById('adeia-ylika-section').style.display='none';
   document.getElementById('adeia-ylika-body').innerHTML='';
+  refreshAdeiaFileSection(null);
 }

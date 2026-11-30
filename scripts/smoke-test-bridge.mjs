@@ -8,7 +8,7 @@
 // commands that broke last time: Greek round-trip via stdin, and every
 // document-export format. Run after PyInstaller, before packaging.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, existsSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -90,6 +90,20 @@ try {
   check('send_heartbeat εισάγεται σωστά (skip χωρίς configured remote)', !hb.error && hb.result?.skipped === true);
   const pres = await call('list_presence');
   check('list_presence εισάγεται σωστά (άδεια λίστα χωρίς configured remote)', !pres.error && Array.isArray(pres.result) && pres.result.length === 0);
+
+  // 3b. Αντίγραφο άδειας (v3): attach/get/remove — bug που πιάνει: ξεχασμένο hiddenimport 'adeia_files'
+  //     (ModuleNotFoundError μόνο στο packaged exe) ή σπασμένο migration της στήλης adeia_arxeio.
+  const adeiaAdd = await call('add_adeia', { arithmos_adeias: 'SMOKE-ADEIA' });
+  const adeiaId = adeiaAdd.result?.id;
+  const sample = join(outDir, 'adeia-sample.pdf');
+  writeFileSync(sample, '%PDF-1.4\n%smoke\n');
+  const att = await call('attach_adeia_file', { adeia_id: adeiaId, source_path: sample });
+  check('attach_adeia_file αντιγράφει το αρχείο', !att.error && att.result?.exists === true && existsSync(att.result?.path || ''));
+  const bad = await call('attach_adeia_file', { adeia_id: adeiaId, source_path: join(outDir, 'nofile.exe') });
+  check('attach_adeia_file απορρίπτει μη έγκυρο αρχείο', !!bad.error);
+  const rm = await call('remove_adeia_file', { adeia_id: adeiaId });
+  check('remove_adeia_file σβήνει το αντίγραφο', !rm.error && rm.result?.exists === false && !existsSync(att.result?.path || 'x'));
+  if (adeiaId) await call('delete_adeia', { id: adeiaId });
 
   // 4. Κάθε μορφή εξαγωγής εγγράφου — bug: ModuleNotFoundError / NameError
   //    μόνο στο packaged exe, αόρατο σε dev mode ή σε static analysis.

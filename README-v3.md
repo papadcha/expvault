@@ -9,6 +9,26 @@
 
 ---
 
+## Νέο: βοήθεια σε ξεχωριστό παράθυρο + αντίγραφο άδειας (2026-11-30)
+
+- **Βοήθεια:** το εικονίδιο ExpVault πάνω αριστερά (`#sidebar-logo-btn`) ανοίγει **ξεχωριστό παράθυρο** (`help.html` +
+  `js/help.js`) με τον Οδηγό Χρήσης. Το IPC `get-user-guide` (`version-check.js`) ενώνει `ΟΔΗΓΟΣ_ΧΡΗΣΗΣ.md`,
+  `ΟΔΗΓΟΣ_ΧΡΗΣΗΣ-v2.md` και `ΟΔΗΓΟΣ_ΧΡΗΣΗΣ-v3.md`· ο renderer markdown είναι αυτόνομος (escape πριν από κάθε markup).
+  Το εικονίδιο **δεν** πηγαίνει πια στον Πίνακα Ελέγχου (παραμένει στο sidebar).
+- **Αντίγραφο άδειας:** στη σελίδα Άδειες (φόρμα επεξεργασίας) κουμπιά Επισύναψη / Προεπισκόπηση / Αφαίρεση. Το αρχείο
+  (PDF, png, jpg, webp, ≤ 30 MB) αντιγράφεται στο `<data>/adeies/adeia_<id>.<ext>`· η βάση κρατά μόνο το όνομα
+  (`adeies.adeia_arxeio`, migration). Η προεπισκόπηση ανοίγει σε **ξεχωριστό παράθυρο** (viewer του Chromium για PDF).
+- **Δεν περιλαμβάνεται στο backup** (το `backup.py` αντιγράφει μόνο τη βάση) — βλ. `TODO-v3.md`.
+
+| Αρχείο | Ρόλος |
+|---|---|
+| `backend/adeia_files.py` | attach/get/remove του αντιγράφου (έλεγχος κατάληξης, μέγεθος, ατομική αντικατάσταση) |
+| `backend/database.py` | migration `adeia_arxeio`, `get_adeia_exists`/`get_adeia_arxeio`/`set_adeia_arxeio` |
+| `backend/bridge.py`, `main.js` | εντολές `attach_adeia_file`/`get_adeia_file`/`remove_adeia_file` (+ allowlist), `delete_adeia` σβήνει και το αρχείο |
+| `main.js`, `preload.js` | IPC `open-adeia-file-dialog`, `open-adeia-preview`, `open-adeia-external`, `open-help-window` — η προεπισκόπηση δέχεται **μόνο** αρχεία μέσα στο `<data>/adeies` |
+| `help.html`, `js/help.js`, `js/adeia-copy.js` | παράθυρο βοήθειας, renderer markdown, UI αντιγράφου |
+| `backend/bridge.spec`, `scripts/smoke-test-bridge.mjs` | `hiddenimports` + έλεγχος attach/get/remove στο smoke-test του build |
+
 ## Αναβάθμιση εξαρτήσεων (2026-11-30)
 
 | Εξάρτηση | v2 | v3 |

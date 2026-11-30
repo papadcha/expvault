@@ -37,6 +37,7 @@ import pdf_parser
 import importlib
 import exports
 import backup
+import adeia_files
 import presence
 
 def _int_id(payload, key='id'):
@@ -121,8 +122,19 @@ def handle(cmd, payload):
         database.delete_adeia_yliko(_int_id(payload))
         return {'ok': True}
 
+    if cmd == 'attach_adeia_file':
+        return adeia_files.attach(_int_id({'id': payload['adeia_id']}), payload['source_path'])
+
+    if cmd == 'get_adeia_file':
+        return adeia_files.get(_int_id({'id': payload['adeia_id']}))
+
+    if cmd == 'remove_adeia_file':
+        return adeia_files.remove(_int_id({'id': payload['adeia_id']}))
+
     if cmd == 'delete_adeia':
-        database.delete_adeia(_int_id(payload))
+        _id = _int_id(payload)
+        database.delete_adeia(_id)
+        adeia_files.remove(_id)  # μόνο αν η διαγραφή πέτυχε (αλλιώς το delete_adeia σηκώνει εξαίρεση)
         return {'ok': True}
 
     # ── ΚΙΝΗΣΕΙΣ ─────────────────────────────────────────────────────────────

@@ -19,6 +19,7 @@ a = Analysis(
         'database',
         'exports',
         'backup',
+        'adeia_files',
         'presence',
         'pdf_parser',
         'pdf_templates',

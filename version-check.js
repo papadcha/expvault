@@ -299,6 +299,16 @@ function registerVersionIPC() {
     }
   });
 
+  // Οδηγός Χρήσης για το παράθυρο βοήθειας: βασικός οδηγός + πρόσθετα v2 + πρόσθετα v3 (όσα υπάρχουν)
+  ipcMain.handle('get-user-guide', () => {
+    const readOpt = (f) => { try { return fs.readFileSync(path.join(__dirname, f), 'utf-8'); } catch (e) { return ''; } };
+    const parts = IS_MAIN_LINE
+      ? ['ΟΔΗΓΟΣ_ΧΡΗΣΗΣ.md']
+      : ['ΟΔΗΓΟΣ_ΧΡΗΣΗΣ.md', 'ΟΔΗΓΟΣ_ΧΡΗΣΗΣ-v2.md', 'ΟΔΗΓΟΣ_ΧΡΗΣΗΣ-v3.md'];
+    const content = parts.map(readOpt).filter(Boolean).join('\n\n---\n\n');
+    return content ? { ok: true, content } : { ok: false, error: 'Δεν βρέθηκε ο Οδηγός Χρήσης.' };
+  });
+
   ipcMain.handle('get-allowed-versions', async () => {
     const allowed = IS_MAIN_LINE ? await _fetchAllowedVersions() : await _fetchAllowedVersionsV2();
     return allowed || { versions: [], latestRecommendedVersion: null, safeDowngradeFloor: null, notice: null };

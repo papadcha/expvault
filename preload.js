@@ -26,4 +26,9 @@ contextBridge.exposeInMainWorld('api', {
   onVersionNotice:    (cb) => ipcRenderer.once('version-notice', (_, info) => cb(info)),
   onVersionNoticeReady: (cb) => ipcRenderer.once('version-notice-ready', (_, info) => cb(info)),
   installUpdateFile:  (localPath) => ipcRenderer.invoke('install-update-file', localPath),
+  openAdeiaFile:      ()          => ipcRenderer.invoke('open-adeia-file-dialog'),
+  openAdeiaPreview:   (filePath, title) => ipcRenderer.invoke('open-adeia-preview', { filePath, title }),
+  openAdeiaExternal:  (filePath)  => ipcRenderer.invoke('open-adeia-external', { filePath }),
+  openHelpWindow:     ()          => ipcRenderer.invoke('open-help-window'),
+  getUserGuide:       ()          => ipcRenderer.invoke('get-user-guide'),
 });

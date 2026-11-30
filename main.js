@@ -15,6 +15,8 @@ const { registerVersionIPC, checkVersionNotice, checkForUpdatesV2 } = require('.
 const IS_MAIN_LINE = require('./package.json').name === 'expvault';
 
 let mainWindow = null;
+let helpWindow = null;
+let adeiaPreviewWindow = null;
 let splashWindow = null;
 let pythonProcess = null;
 let pendingRequests = {};
@@ -48,6 +50,10 @@ function getBundledRclone() {
     : path.join(__dirname, 'assets', 'rclone', 'rclone.exe');
   return fs.existsSync(rclonePath) ? rclonePath : null;
 }
+
+// Φάκελος δεδομένων του bridge (dev: backend/, packaged: userData) — ορίζεται στο startBridge().
+// Χρησιμοποιείται για να επιτρέπονται μόνο αρχεία μέσα στο <data>/adeies στο παράθυρο προεπισκόπησης.
+let bridgeDataDir = null;
 
 function startBridge() {
   const bridgeExe = getBridgeExe();
@@ -84,6 +90,8 @@ function startBridge() {
     bridgeEnv.EXPVAULT_DATA_DIR = backendDir;
     console.log(`[Bridge] Starting dev: ${cmd} ${args[0]}`);
   }
+
+  bridgeDataDir = bridgeEnv.EXPVAULT_DATA_DIR;
 
   pythonProcess = spawn(cmd, args, {
     cwd,
@@ -161,6 +169,7 @@ const ALLOWED_PYTHON_COMMANDS = new Set([
   'get_adeies', 'add_adeia', 'update_adeia', 'get_adeia_ylika', 'get_adeies_ypoloipa',
   'get_adeia_katigoria_remaining', 'check_adeia_thresholds', 'set_adeia_katigoria',
   'delete_adeia_yliko', 'delete_adeia',
+  'attach_adeia_file', 'get_adeia_file', 'remove_adeia_file',
   'get_kiniseis', 'add_kinisi', 'update_kinisi', 'update_agora_ref', 'delete_kinisi',
   'batch_update_parstatiko',
   'get_apothemates',
@@ -191,6 +200,74 @@ function setupIPC() {
     } catch (e) {
       return { ok: false, error: e.message };
     }
+  });
+
+  // ── Αντίγραφο άδειας (v3): επιλογή αρχείου + προεπισκόπηση σε ΞΕΧΩΡΙΣΤΟ παράθυρο ──
+  ipcMain.handle('open-adeia-file-dialog', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: 'Αντίγραφο άδειας',
+      filters: [{ name: 'PDF ή εικόνα', extensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'] }],
+      properties: ['openFile'],
+    });
+    return canceled ? null : filePaths[0];
+  });
+
+  ipcMain.handle('open-adeia-preview', async (_e, { filePath, title }) => {
+    // Μόνο αρχεία μέσα στον φάκελο <data>/adeies — ποτέ αυθαίρετη διαδρομή από το renderer.
+    const adeiesDir = bridgeDataDir ? path.resolve(bridgeDataDir, 'adeies') + path.sep : null;
+    const resolved = typeof filePath === 'string' ? path.resolve(filePath) : '';
+    if (!adeiesDir || !resolved.startsWith(adeiesDir) || !fs.existsSync(resolved)) {
+      return { ok: false, error: 'Το αρχείο δεν βρέθηκε.' };
+    }
+    if (adeiaPreviewWindow && !adeiaPreviewWindow.isDestroyed()) adeiaPreviewWindow.close();
+    adeiaPreviewWindow = new BrowserWindow({
+      width: 1000, height: 900,
+      title: `Αντίγραφο άδειας ${String(title || '')}`.trim(),
+      icon: path.join(__dirname, 'assets', 'icon.png'),
+      autoHideMenuBar: true,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    adeiaPreviewWindow.setMenu(null);
+    // Ο viewer του PDF αλλάζει τον τίτλο στο μεταδεδομένο του αρχείου («untitled») — κράτα τον αριθμό άδειας.
+    adeiaPreviewWindow.on('page-title-updated', (ev) => ev.preventDefault());
+    // PDF → ενσωματωμένος viewer του Chromium· εικόνα → φορτώνεται απευθείας.
+    adeiaPreviewWindow.loadFile(resolved);
+    adeiaPreviewWindow.on('closed', () => { adeiaPreviewWindow = null; });
+    return { ok: true };
+  });
+
+  ipcMain.handle('open-adeia-external', async (_e, { filePath }) => {
+    const adeiesDir = bridgeDataDir ? path.resolve(bridgeDataDir, 'adeies') + path.sep : null;
+    const resolved = typeof filePath === 'string' ? path.resolve(filePath) : '';
+    if (!adeiesDir || !resolved.startsWith(adeiesDir) || !fs.existsSync(resolved)) {
+      return { ok: false, error: 'Το αρχείο δεν βρέθηκε.' };
+    }
+    const err = await shell.openPath(resolved);
+    return err ? { ok: false, error: err } : { ok: true };
+  });
+
+  // ── Βοήθεια (Οδηγός Χρήσης) σε ξεχωριστό παράθυρο ──
+  ipcMain.handle('open-help-window', async () => {
+    if (helpWindow && !helpWindow.isDestroyed()) {
+      if (helpWindow.isMinimized()) helpWindow.restore();
+      helpWindow.focus();
+      return { ok: true };
+    }
+    helpWindow = new BrowserWindow({
+      width: 980, height: 860,
+      title: 'ExpVault — Βοήθεια',
+      icon: path.join(__dirname, 'assets', 'icon.png'),
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    helpWindow.setMenu(null);
+    helpWindow.loadFile(path.join(__dirname, 'help.html'));
+    helpWindow.on('closed', () => { helpWindow = null; });
+    return { ok: true };
   });
 
   ipcMain.handle('open-file-dialog', async () => {

@@ -306,6 +306,9 @@ def init_db():
                 conn.execute("ALTER TABLE adeies ADD COLUMN imerominia_ekdosis TEXT")
             if cols and 'imerominia_lixis' not in cols:
                 conn.execute("ALTER TABLE adeies ADD COLUMN imerominia_lixis TEXT")
+            # v3: όνομα αρχείου του τοπικού αντιγράφου (σκαν) της άδειας — βλ. backend/adeia_files.py
+            if cols and 'adeia_arxeio' not in cols:
+                conn.execute("ALTER TABLE adeies ADD COLUMN adeia_arxeio TEXT")
         except Exception:
             pass
 
@@ -588,6 +591,19 @@ def set_adeia_katigoria(adeia_id, nomiki_katigoria, egekrimeni_posotita):
 def delete_adeia_yliko(id):
     with get_db() as conn:
         conn.execute("DELETE FROM adeia_ylika WHERE id=?", (id,))
+
+def get_adeia_exists(id):
+    with get_db() as conn:
+        return conn.execute("SELECT 1 FROM adeies WHERE id=?", (id,)).fetchone() is not None
+
+def get_adeia_arxeio(id):
+    with get_db() as conn:
+        r = conn.execute("SELECT adeia_arxeio FROM adeies WHERE id=?", (id,)).fetchone()
+        return r[0] if r else None
+
+def set_adeia_arxeio(id, filename):
+    with get_db() as conn:
+        conn.execute("UPDATE adeies SET adeia_arxeio=? WHERE id=?", (filename, id))
 
 def delete_adeia(id):
     with get_db() as conn:
