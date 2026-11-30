@@ -181,5 +181,5 @@ installed last).
 `DONE.md`, `TODO.md`) mirror the released `main`. `-v2.md` siblings carry only the not-yet-merged
 `v2` delta, and `-v3.md` siblings (`README-v3.md`, `TODO-v3.md`) carry only the `v3` delta. When
 touching docs, add content to the `-v2.md` file on `v2` and to the `-v3.md` file on `v3`; don't edit
-the base files. `RELEASE-CHECKLIST-v2.md` describes the old plan of merging `v2` into `main` —
-it **predates this decision** and needs rewriting before any merge/promotion of `v3`.
+the base files. Releasing `v3` (and routine `v2` patch releases) follows `RELEASE-CHECKLIST-v3.md` — **not** a merge
+into `main`, which is frozen; the base `RELEASE-CHECKLIST.md` is the retired v1 procedure.
