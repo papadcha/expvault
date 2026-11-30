@@ -35,6 +35,24 @@
 
 ---
 
+## Νέο (2.0.7): διακόπτης «Backup κατά το κλείσιμο» + παράλειψη σε dev mode
+
+- Σελίδα **Backup**: checkbox «Backup κατά το κλείσιμο της εφαρμογής» (`backup_on_exit` στο `backup_config.json`,
+  προεπιλογή ενεργό όταν λείπει). Δεν επηρεάζει το «Backup Τώρα», το ετήσιο και το ανά-άδεια backup — αυτά
+  περνούν από `run_all_backups`, όχι από τον handler κλεισίματος του `main.js`.
+- Το backup στην έξοδο γίνεται **μόνο όταν η εφαρμογή είναι packaged** (`app.isPackaged`). Στο `npm start` δεν
+  γίνεται ποτέ, ώστε τα δοκιμαστικά κλεισίματα να μην εκτοπίζουν (`max_keep`) τα πραγματικά αντίγραφα.
+- Έλεγχος του handler κλεισίματος σε dev: `$env:EXPVAULT_FORCE_EXIT_BACKUP=1; npm start` (με δοκιμαστικό φάκελο
+  στη σελίδα Backup — η dev έχει δικό της `backend/backup_config.json`).
+
+| Αρχείο | Αλλαγή |
+|---|---|
+| `main.js` | close handler: `app.isPackaged` (ή `EXPVAULT_FORCE_EXIT_BACKUP=1`) και `backup_on_exit !== false` |
+| `backend/backup.py`, `backend/bridge.py` | `save_config(paths, max_keep, backup_on_exit)` |
+| `index.html`, `js/backup.js` | checkbox `#bk-onexit` |
+
+---
+
 ## Fixes backported και στο main (v1.1.12)
 
 Κατά την ανάπτυξη αυτού του feature εντοπίστηκε συστημικό bug σε 8 σημεία του
