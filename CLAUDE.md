@@ -152,34 +152,34 @@ prior GitHub release assets use **hyphens** (`ExpVault-Setup-X.Y.Z.exe`) — ren
 release assets, and verify the actual filename on GitHub before locking in any download URL in
 `allowed-versions.json` or `README.md`.
 
-## Branch structure: `main` vs `v2`
+## Branch structure: `main` / `v2` / `v3`
 
-Since 2026-07-29 this repo runs two long-lived branches, mirroring the split used in the
-sibling `lab-galatista` project (there: `v1-maintenance` / `v2-esm-redesign`; here the maintenance
-line keeps the `main` name since it's also what `electron-updater` and `version-check.js`'s
-hardcoded raw.githubusercontent.com fetch depend on):
+Decision (2026-11-30, from the maintainer): **v1 is retired, v2 is fix-only, v3 is where development happens.**
 
-- **`main`** — the released line. `electron-updater` pushes whatever GitHub marks "latest"
-  (not branch-aware), and `version-check.js` always reads `allowed-versions.json` from
-  `main` specifically (hardcoded path) — so **only `main` content ever reaches an installed
-  user**, regardless of what exists on `v2`. Accepts bugfixes and bundled-dependency-upgrade
-  fixes only, no new features. Routine patch releases (`RELEASE-CHECKLIST.md`).
-- **`v2`** — all new feature development. Never gets a GitHub release/tag until it's mature
-  enough to become the new `main` (`RELEASE-CHECKLIST-v2.md` covers that merge event
-  specifically — it's a different, one-time process from a routine patch release).
+- **`main`** — ExpVault 1.x, last release v1.2.0. **Frozen: no development and no bug fixes either**
+  (the earlier "bugfix-only" policy no longer applies — don't backport fixes here, don't cut v1.x
+  releases). Don't delete or rename it: installed 1.x apps still fetch `allowed-versions.json` from
+  `main` via `version-check.js`'s hardcoded raw.githubusercontent.com path, and `electron-updater`
+  (only in pre-1.2.0 installs) follows whatever GitHub marks "latest". Only touch it if the maintainer
+  explicitly asks (e.g. documentation).
+- **`v2`** — ExpVault+ 2.0.x, **bug fixes only**. Releases are GitHub *pre-releases* tagged
+  `expvaultplus-vX.Y.Z`, announced through `allowed-versions-v2.json` on the `v2` branch
+  (`version-check.js`'s `checkForUpdatesV2()` — not electron-updater). `v2`'s dependency versions are
+  deliberately left as they are (Electron 43, reportlab 5.0.1, pypdf 6.19.0, rclone 1.75.1).
+- **`v3`** — all new feature development and the dependency upgrades (Electron 45, reportlab 5.1.2,
+  pypdf 7.2.0, rclone 1.76.0, built with Python 3.15 / Node 26 LTS). Started from `v2` on 2026-11-30.
+  No release/tag until it's mature; its version number isn't defined yet (`package.json` still says
+  2.0.7, same as the published `v2` release — don't ship a `v3` installer under that number).
+  First planned feature: period/licence closing (see `TODO-v3.md`).
 
-**Docs on `v2` are split**: each of `README.md`/`ΟΔΗΓΟΣ_ΧΡΗΣΗΣ.md`/`VERSIONS.md`/`DONE.md`/
-`TODO.md` stays a mirror of what's actually released on `main`, and a `-v2.md` sibling
-(`README-v2.md` etc.) carries only the not-yet-released `v2` delta. When touching docs while
-on `v2`, add new user-facing/technical content to the `-v2.md` file, not the base file — the
-base file only changes when backporting something that also applies to `main` (like the
-`_clean_parst` fix in `DONE-v2.md`/`VERSIONS.md`). These `-v2.md` files get merged into the
-base files and deleted at merge time (see `RELEASE-CHECKLIST-v2.md`), not carried forward.
+**Fixes flow `v2` → `v3` with `git merge v2`** (never cherry-pick), so `v3` always contains every
+`v2` fix. Never merge `v3` into `v2`. After switching branches run `npm install`, and if `npm start`
+doesn't open, `node node_modules/electron/install.js` (node_modules keeps whichever Electron was
+installed last).
 
-**Backporting a bug fix found on `v2` to `main`**: if the bug predates the `v2` branch split
-(check with `git show main:path/to/file | grep ...` — if the buggy code already exists on
-`main`, it's not something `v2`'s new work introduced), it belongs on `main` too per the
-bugfix-only policy above. Apply the same fix directly on `main` (e.g. `git checkout v2 --
-path/to/file` if the fix is isolated enough to bring the whole file over cleanly, otherwise
-hand-apply the same diff) as its own commit — don't cherry-pick `v2` commits wholesale, since
-those usually mix the fix with `v2`-only feature code that must not leak onto `main`.
+**Docs are split per branch**: the base files (`README.md`, `ΟΔΗΓΟΣ_ΧΡΗΣΗΣ.md`, `VERSIONS.md`,
+`DONE.md`, `TODO.md`) mirror the released `main`. `-v2.md` siblings carry only the not-yet-merged
+`v2` delta, and `-v3.md` siblings (`README-v3.md`, `TODO-v3.md`) carry only the `v3` delta. When
+touching docs, add content to the `-v2.md` file on `v2` and to the `-v3.md` file on `v3`; don't edit
+the base files. `RELEASE-CHECKLIST-v2.md` describes the old plan of merging `v2` into `main` —
+it **predates this decision** and needs rewriting before any merge/promotion of `v3`.
