@@ -279,11 +279,21 @@ function registerVersionIPC() {
 
   ipcMain.handle('get-version-history', () => {
     try {
-      // Η γραμμή ExpVault+ (v2.x) έχει δικό της ιστορικό — το VERSIONS.md είναι της v1.x και
-      // δεν περιέχει καμία έκδοση 2.x (το modal «Ιστορικό Εκδόσεων» έδειχνε μόνο το δέντρο 1.x).
-      const file = IS_MAIN_LINE ? 'VERSIONS.md' : 'VERSIONS-v2.md';
-      const content = fs.readFileSync(path.join(__dirname, file), 'utf-8');
-      return { ok: true, content };
+      // main/v1.x: μόνο VERSIONS.md. Γραμμή ExpVault+ (name ≠ 'expvault'): VERSIONS-v3.md (εκδόσεις 3.x,
+      // αν υπάρχει) ακολουθούμενο από το VERSIONS-v2.md (ιστορικό 2.x). Το ιστορικό είναι πάντα το
+      // bundled αρχείο της τρέχουσας έκδοσης — οι παλιότερες εγκαταστάσεις δεν επηρεάζονται.
+      if (IS_MAIN_LINE) {
+        return { ok: true, content: fs.readFileSync(path.join(__dirname, 'VERSIONS.md'), 'utf-8') };
+      }
+      const readOpt = (f) => { try { return fs.readFileSync(path.join(__dirname, f), 'utf-8'); } catch (e) { return ''; } };
+      // Το δεύτερο αρχείο μπαίνει από την πρώτη επικεφαλίδα έκδοσης και μετά — αλλιώς η κεφαλίδα του
+      // (τίτλος, γραμμή «====») θα προσαρτιζόταν στο σώμα της τελευταίας εγγραφής του πρώτου.
+      const v3 = readOpt('VERSIONS-v3.md');
+      let v2 = readOpt('VERSIONS-v2.md');
+      if (!v3 && !v2) throw new Error('λείπουν τα VERSIONS-v3.md/VERSIONS-v2.md');
+      const firstEntry = v2.search(/^v\d+\.\d+\.\d+\s+—/m);
+      if (v3 && firstEntry > 0) v2 = v2.slice(firstEntry);
+      return { ok: true, content: v3 ? v3.replace(/\s+$/, '') + '\n\n\n' + v2 : v2 };
     } catch (e) {
       return { ok: false, error: e.message };
     }

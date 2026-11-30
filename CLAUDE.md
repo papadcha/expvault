@@ -179,7 +179,9 @@ installed last).
 
 **Docs are split per branch**: the base files (`README.md`, `ΟΔΗΓΟΣ_ΧΡΗΣΗΣ.md`, `VERSIONS.md`,
 `DONE.md`, `TODO.md`) mirror the released `main`. `-v2.md` siblings carry only the not-yet-merged
-`v2` delta, and `-v3.md` siblings (`README-v3.md`, `TODO-v3.md`) carry only the `v3` delta. When
+`v2` delta, and `-v3.md` siblings (`README-v3.md`, `TODO-v3.md`, `VERSIONS-v3.md`) carry only the `v3` delta.
+The in-app version-history modal reads the bundled `VERSIONS-v3.md` first, then `VERSIONS-v2.md` (`version-check.js`'s
+`get-version-history`) — a 3.x build shows both lines' history, an installed 2.0.x only its own `VERSIONS-v2.md`. When
 touching docs, add content to the `-v2.md` file on `v2` and to the `-v3.md` file on `v3`; don't edit
 the base files. Releasing `v3` (and routine `v2` patch releases) follows `RELEASE-CHECKLIST-v3.md` — **not** a merge
 into `main`, which is frozen; the base `RELEASE-CHECKLIST.md` is the retired v1 procedure.
