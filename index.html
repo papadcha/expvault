@@ -699,7 +699,7 @@
         <div id="adeia-lock-status" style="display:none;margin-top:10px;font-size:12px;padding:8px 10px;border-radius:6px;background:#fffaf0;border:1px solid #f6ad55;color:#7b341e;"></div>
 
         <!-- Εγκεκριμένες ποσότητες — εμφανίζεται μόνο κατά επεξεργασία -->
-        <div id="adeia-ylika-section" style="display:none;margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+        <div id="adeia-ylika-section" style="display:none;margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
           <div style="font-weight:600;font-size:13px;margin-bottom:8px;">Εγκεκριμένες Ποσότητες</div>
           <table style="width:100%;font-size:12px;">
             <thead><tr>
@@ -738,7 +738,7 @@
         <table><thead><tr><th>Αρ. Άδειας</th><th>Περιγραφή</th><th>Συντομογραφία</th><th>Λήξη</th></tr></thead><tbody id="adeia-body"></tbody></table>
 
         <!-- Αντίγραφο άδειας (πολυσέλιδο PDF) — για την άδεια που είναι επιλεγμένη στη λίστα -->
-        <div id="adeia-file-section" style="margin-top:auto;border-top:1px solid var(--border);padding-top:12px;">
+        <div id="adeia-file-section" style="margin-top:auto;border-top:1px solid var(--border);padding-top:8px;">
           <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Αντίγραφο Άδειας <span id="adeia-file-for" style="font-weight:400;color:var(--muted);"></span></div>
           <div id="adeia-file-status" style="font-size:12px;margin-bottom:8px;color:var(--muted);"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -750,10 +750,10 @@
         </div>
       </div>
 
-    <div class="card" style="margin-top:16px;">
+    <div class="card" style="grid-column:1 / -1;margin-bottom:0;">
       <div class="card-title">🔒 Κλεισίματα περιόδων</div>
-      <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Η κλεισμένη περίοδος κλειδώνεται απόλυτα και κρύβεται από τις προβολές εργασίας· εκτυπώνεται από τη σελίδα «Εκτύπωση / Εξαγωγή». Κλείσιμο μιας άδειας γίνεται από τη φόρμα της (επιλέξτε άδεια → «🔒 Κλείσιμο άδειας»).</p>
-      <table><thead><tr><th>#</th><th>Τύπος</th><th>Άδεια</th><th>Εύρος</th><th>Κατάσταση</th><th>Σημείωση</th><th></th></tr></thead><tbody id="kleisimata-body"></tbody></table>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:6px;">Κλεισμένη περίοδος = κλείδωμα + απόκρυψη· εκτυπώνεται από «Εκτύπωση / Εξαγωγή». Τα κλεισίματα γίνονται μόνο χειροκίνητα (άδεια: από τη φόρμα της).</p>
+      <div class="table-wrap kleisimata-scroll"><table><thead><tr><th>#</th><th>Τύπος</th><th>Άδεια</th><th>Εύρος</th><th>Κατάσταση</th><th>Σημείωση</th><th></th></tr></thead><tbody id="kleisimata-body"></tbody></table></div>
       <div class="form-row cols-2" style="margin-top:12px;align-items:flex-end;">
         <div><label>Κλείσιμο ημερολογιακού έτους (όλες οι άδειες)</label>
           <div style="display:flex;gap:8px;"><input type="number" id="close-year-input" min="2000" max="2100" style="width:100px;"><input type="text" id="close-year-note" placeholder="Σημείωση (προαιρετική)" style="flex:1;"></div></div>
@@ -767,6 +767,7 @@
           <button class="btn btn-outline btn-sm" onclick="saveAuxonCounter()">Αλλαγή</button>
         </div>
       </div>
+    </div>
     </div>
   </div>
 
