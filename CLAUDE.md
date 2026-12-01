@@ -168,9 +168,8 @@ Decision (2026-11-30, from the maintainer): **v1 is retired, v2 is fix-only, v3 
   deliberately left as they are (Electron 43, reportlab 5.0.1, pypdf 6.19.0, rclone 1.75.1).
 - **`v3`** — all new feature development and the dependency upgrades (Electron 45, reportlab 5.1.2,
   pypdf 7.2.0, rclone 1.76.0, built with Python 3.15 / Node 26 LTS). Started from `v2` on 2026-11-30.
-  No release/tag until it's mature; its version number isn't defined yet (`package.json` still says
-  2.0.7, same as the published `v2` release — don't ship a `v3` installer under that number).
-  First planned feature: period/licence closing (see `TODO-v3.md`).
+  No release/tag until it's mature; `package.json` version is **3.0.1** (decided 2026-12-01, differs from the
+  published `v2` 2.0.7 so a `v3` installer is distinguishable). Period/licence closing is implemented (see `TODO-v3.md`).
 
 **Fixes flow `v2` → `v3` with `git merge v2`** (never cherry-pick), so `v3` always contains every
 `v2` fix. Never merge `v3` into `v2`. After switching branches run `npm install`, and if `npm start`
