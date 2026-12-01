@@ -143,7 +143,9 @@ def handle(cmd, payload):
             yliko_id=payload.get('yliko_id'),
             apo=payload.get('apo'),
             eos=payload.get('eos'),
-            tipos=payload.get('tipos')
+            tipos=payload.get('tipos'),
+            adeia_id=payload.get('adeia_id'),
+            include_closed=bool(payload.get('include_closed'))
         )
 
     if cmd == 'add_kinisi':
@@ -400,7 +402,9 @@ def handle(cmd, payload):
         kiniseis = database.get_kiniseis(
             yliko_id=payload.get('yliko_id'),
             apo=payload.get('apo'),
-            eos=payload.get('eos')
+            eos=payload.get('eos'),
+            adeia_id=payload.get('adeia_id'),
+            include_closed=True
         )
         _mod = importlib.import_module('exports'); importlib.reload(_mod)
         try:
@@ -419,7 +423,9 @@ def handle(cmd, payload):
         kiniseis = database.get_kiniseis(
             yliko_id=payload.get('yliko_id'),
             apo=payload.get('apo'),
-            eos=payload.get('eos')
+            eos=payload.get('eos'),
+            adeia_id=payload.get('adeia_id'),
+            include_closed=True
         )
         data = exports.export_excel(kiniseis, payload.get('yliko_label','Όλα'), payload.get('period_label','—'), payload.get('nonel_mode','detail'))
         out_path = payload['out_path']
@@ -432,7 +438,9 @@ def handle(cmd, payload):
         kiniseis = database.get_kiniseis(
             yliko_id=payload.get('yliko_id'),
             apo=payload.get('apo'),
-            eos=payload.get('eos')
+            eos=payload.get('eos'),
+            adeia_id=payload.get('adeia_id'),
+            include_closed=True
         )
         _mod = importlib.import_module('exports'); importlib.reload(_mod)
         data = _mod.export_docx(kiniseis, payload.get('yliko_label','Όλα'), payload.get('period_label','—'), payload.get('nonel_mode','detail'))
@@ -446,7 +454,8 @@ def handle(cmd, payload):
         kiniseis = database.get_kiniseis(
             apo=payload.get('apo'),
             eos=payload.get('eos'),
-            tipos='ΕΙΣΑΓΩΓΗ'
+            tipos='ΕΙΣΑΓΩΓΗ',
+            include_closed=True
         )
         data = exports.export_lista_agores(
             kiniseis,
@@ -476,7 +485,8 @@ def handle(cmd, payload):
         kiniseis = database.get_kiniseis(
             apo=payload.get('apo'),
             eos=payload.get('eos'),
-            adeia_id=adeia_id
+            adeia_id=adeia_id,
+            include_closed=True
         )
         ypoloipa = database.get_adeia_ypoloipa_by_katigoria(adeia_id)
         fn = exports.export_deltio_drastiriotitas_excel if cmd.endswith('excel') else exports.export_deltio_drastiriotitas_pdf
@@ -495,6 +505,32 @@ def handle(cmd, payload):
 
     if cmd == 'run_backup':
         return backup.run_all_backups()
+
+    # ── Κλείσιμο περιόδων (v3) ──
+    if cmd == 'close_period':
+        tipos = payload.get('tipos')
+        # Το backup γίνεται ΠΡΙΝ το κλείσιμο και, αν αποτύχει, δεν κλείνει τίποτα
+        label = f"close-{str(payload.get('eos') or '')[:4] or 'x'}"
+        bk = backup.run_all_backups(reason=label)
+        # (χωρίς ορισμένους φακέλους backup το `results` είναι κενό → προχωρά, με `backup.ok=false` στην απάντηση)
+        if isinstance(bk, dict) and bk.get('ok') is False and bk.get('results'):
+            return {'error': 'Το backup πριν το κλείσιμο απέτυχε — δεν έγινε κλείσιμο.'}
+        new_id = database.close_period(tipos, payload.get('adeia_id'), payload.get('apo'),
+                                       payload.get('eos'), payload.get('mideniko'), payload.get('simeiosi'))
+        return {'id': new_id, 'backup': bk}
+
+    if cmd == 'reopen_period':
+        database.reopen_period(_int_id(payload))
+        return {'ok': True}
+
+    if cmd == 'get_kleisimata':
+        return database.get_kleisimata(payload.get('adeia_id'))
+
+    if cmd == 'get_auxon_counter':
+        return database.get_auxon_counter()
+
+    if cmd == 'set_auxon_counter':
+        return database.set_auxon_counter(payload.get('value'))
 
     if cmd == 'check_startup_backups':
         annual = backup.check_annual_backup()

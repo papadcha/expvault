@@ -2,8 +2,25 @@ import { escapeHtml, py } from './utils.js';
 import { ylikoLabel } from './state.js';
 
 // ── EXPORT ───────────────────────────────────────────────────────────────────
+let exportKleisimata = [];
+
+// Επιλογή κλεισμένης περίοδου → συμπλήρωση ημερομηνιών (η άδεια περνά στο doExport)
+export function fillExportFromKleisimo() {
+  const id = parseInt(document.getElementById('exp-kleisimo').value);
+  const c = exportKleisimata.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('exp-apo').value = c.apo;
+  document.getElementById('exp-eos').value = c.eos;
+}
+
 export async function loadExportDropdowns() {
-  const [ylika, adeies] = await Promise.all([py('get_ylika'), py('get_adeies')]);
+  const [ylika, adeies, kleisimata] = await Promise.all([py('get_ylika'), py('get_adeies'), py('get_kleisimata')]);
+  exportKleisimata = kleisimata;
+  const kSel = document.getElementById('exp-kleisimo');
+  if (kSel) {
+    kSel.innerHTML = '<option value="">— Όχι —</option>' + kleisimata.map(c =>
+      `<option value="${c.id}">#${c.id} ${c.tipos === 'ADEIA' ? 'Άδεια ' + escapeHtml(c.arithmos_adeias || '') : 'Έτος'} · ${c.apo} – ${c.eos}${c.katastasi === 'ENERGO' ? ' 🔒' : ' (ξεκλείδωτο)'}</option>`).join('');
+  }
   const sel = document.getElementById('exp-yliko');
   sel.innerHTML = '<option value="">Όλα τα υλικά</option>' +
     ylika.map(y=>`<option value="${y.id}">${ylikoLabel(y)}</option>`).join('');
@@ -35,7 +52,11 @@ export async function doExport(fmt, btn) {
       defaultName: `vivlio_ekrktikon.${ext}`, ext
     });
     if (!savePath) return;
+    // Κλεισμένη περίοδος τύπου ΑΔΕΙΑ: φιλτράρισμα και στην άδεια της
+    const kc = exportKleisimata.find(x => x.id === parseInt(document.getElementById('exp-kleisimo')?.value));
+    const kleisimoAdeia = kc && kc.tipos === 'ADEIA' && kc.apo === ap && kc.eos === eo ? kc.adeia_id : null;
     await py(`export_${fmt}`, {
+      adeia_id: kleisimoAdeia,
       yliko_id: yl ? parseInt(yl) : null,
       apo: ap || null, eos: eo || null,
       yliko_label: 'Όλα', period_label: `${ap||'—'} έως ${eo||'—'}`,

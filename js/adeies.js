@@ -1,12 +1,25 @@
-import { escapeHtml, py, fmtDate, _lock } from './utils.js';
+import { escapeHtml, py, fmtDate, _lock, showConfirm } from './utils.js';
 import { allYlika, allAdeies, setYlika, setAdeies } from './state.js';
 import { confirmDelete } from './delete-confirm.js';
 import { refreshAdeiaFileSection, adeiaPreviewById } from './adeia-copy.js';
+import { loadKleisimata } from './kleisimata.js';
+
+// Κλείσιμο έτους / ξεκλείδωμα από την κάρτα «Κλεισίματα περιόδων» → ανανέωση της σελίδας
+document.addEventListener('kleisimata-changed', () => { if (document.getElementById('adeia-body')) loadAdeies(); });
 
 // ── ΑΔΕΙΕΣ ───────────────────────────────────────────────────────────────────
+// Ενεργά κλεισίματα αδειών (τύπος ADEIA): adeia_id → κλείσιμο
+let closedByAdeia = new Map();
+async function refreshClosures() {
+  const list = await py('get_kleisimata');
+  closedByAdeia = new Map(list.filter(c => c.katastasi === 'ENERGO' && c.tipos === 'ADEIA').map(c => [c.adeia_id, c]));
+}
+
 export async function loadAdeies() {
   if (!allYlika.length) setYlika(await py('get_ylika'));
   setAdeies(await py('get_adeies'));
+  await refreshClosures();
+  loadKleisimata().catch(e => console.error('[Kleisimata]', e));
   // Γέμισμα dropdown υλικών στη φόρμα άδειας
   const ylikoSel = document.getElementById('adeia-yliko-new');
   if (ylikoSel) {
@@ -25,8 +38,9 @@ export async function loadAdeies() {
     const st = rowState(a);
     const bg = st === 'valid' ? 'color:var(--status-ok);font-weight:600;' : st === 'expired' ? 'color:#dc2626;font-weight:600;' : '';
     const tip = st === 'valid' ? 'Σε ισχύ — κλικ για προβολή του εντύπου' : st === 'expired' ? 'Ληγμένη — κλικ για προβολή του εντύπου' : '';
+    const lock = closedByAdeia.has(a.id) ? '🔒 ' : '';
     return `<tr style="cursor:pointer;${bg}" data-id="${a.id}" ${tip ? `title="${tip}"` : ''}>
-    <td><strong>${escapeHtml(a.arithmos_adeias)}</strong></td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
+    <td><strong>${lock}${escapeHtml(a.arithmos_adeias)}</strong></td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
     <td style="white-space:nowrap">${a.imerominia_lixis ? fmtDate(a.imerominia_lixis) : '—'}</td>
   </tr>`;}).join('')||'<tr><td colspan="4" style="padding:20px;color:var(--muted)">Δεν υπάρχουν</td></tr>';
   body.querySelectorAll('tr[data-id]').forEach(tr => {
@@ -133,6 +147,30 @@ export async function fillAdeiaForm(a) {
   document.getElementById('adeia-ylika-section').style.display='';
   await refreshAdeiaFileSection(a.id);
   await loadAdeiaYlika(a.id);
+  applyAdeiaLockState(a);
+}
+
+// Κλεισμένη άδεια: απόλυτο κλείδωμα — κρύβονται οι αλλαγές, εμφανίζεται «Ξεκλείδωμα»
+function applyAdeiaLockState(a) {
+  const c = a ? closedByAdeia.get(a.id) : null;
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  show('adeia-close-btn', !!a && !c);
+  show('adeia-reopen-btn', !!c);
+  show('adeia-ylika-add-row', !!a && !c);
+  document.querySelectorAll('#adeia-ylika-body button').forEach(b => { b.style.display = c ? 'none' : ''; });
+  const delBtn = document.getElementById('adeia-del-btn');
+  if (delBtn) delBtn.disabled = !!c;
+  const st = document.getElementById('adeia-lock-status');
+  if (!st) return;
+  if (c) {
+    st.style.display = '';
+    st.innerHTML = `🔒 <strong>Κλεισμένη</strong> (${fmtDate(c.apo)} – ${fmtDate(c.eos)}, στις ${fmtDate(c.imerominia_kleisimatos)})`
+      + (c.mideniko ? ' — <strong>μηδενισμός υπολοίπου</strong>' : '')
+      + (c.simeiosi ? `<br>Σημείωση: ${escapeHtml(c.simeiosi)}` : '')
+      + '<br>Οι κινήσεις και οι ποσότητες είναι κλειδωμένες. Για διόρθωση: Ξεκλείδωμα → διόρθωση → νέο κλείσιμο.';
+  } else {
+    st.style.display = 'none';
+  }
 }
 
 export async function loadAdeiaYlika(adeia_id) {
@@ -215,5 +253,67 @@ export function clearAdeiaForm() {
   document.getElementById('adeia-del-btn').style.display='none';
   document.getElementById('adeia-ylika-section').style.display='none';
   document.getElementById('adeia-ylika-body').innerHTML='';
+  applyAdeiaLockState(null);
   refreshAdeiaFileSection(null);
+}
+
+// ── ΚΛΕΙΣΙΜΟ / ΞΕΚΛΕΙΔΩΜΑ ΑΔΕΙΑΣ ─────────────────────────────────────────────────
+export function openCloseAdeia() {
+  const id = parseInt(document.getElementById('adeia-edit-id').value);
+  const a = allAdeies.find(x => x.id === id);
+  if (!a) { alert('Επιλέξτε πρώτα μια άδεια.'); return; }
+  document.getElementById('close-adeia-num').textContent = a.arithmos_adeias;
+  document.getElementById('close-adeia-apo').value = a.imerominia_ekdosis || '';
+  document.getElementById('close-adeia-eos').value = a.imerominia_lixis || '';
+  document.getElementById('close-adeia-simeiosi').value = '';
+  const dl = daysUntil(a.imerominia_lixis);
+  const canZero = dl !== null && dl < 0;   // μηδενισμός μόνο σε ληγμένη άδεια
+  const cb = document.getElementById('close-adeia-mideniko');
+  cb.checked = false;
+  cb.disabled = !canZero;
+  document.getElementById('close-adeia-mideniko-row').style.opacity = canZero ? '1' : '0.5';
+  document.getElementById('close-adeia-ok').dataset.adeiaId = String(id);
+  document.getElementById('close-adeia-modal').classList.add('open');
+}
+
+export function closeCloseAdeiaModal() {
+  document.getElementById('close-adeia-modal').classList.remove('open');
+}
+
+export async function submitCloseAdeia() {
+  const btn = document.getElementById('close-adeia-ok');
+  const adeia_id = parseInt(btn.dataset.adeiaId);
+  const apo = document.getElementById('close-adeia-apo').value;
+  const eos = document.getElementById('close-adeia-eos').value;
+  if (!apo || !eos) { alert('Συμπληρώστε το εύρος ημερομηνιών (Από / Έως).'); return; }
+  const _unlock = _lock(btn);
+  try {
+    await py('close_period', {
+      tipos: 'ADEIA', adeia_id, apo, eos,
+      mideniko: document.getElementById('close-adeia-mideniko').checked,
+      simeiosi: document.getElementById('close-adeia-simeiosi').value.trim() || null,
+    });
+    closeCloseAdeiaModal();
+    window._showToast?.('🔒 Η άδεια κλείστηκε.', 'success');
+    await loadAdeies();
+    const a = allAdeies.find(x => x.id === adeia_id);
+    if (a) await fillAdeiaForm(a);
+  } catch (e) { alert('Σφάλμα: ' + e.message); }
+  finally { _unlock(); }
+}
+
+export async function reopenAdeia() {
+  const id = parseInt(document.getElementById('adeia-edit-id').value);
+  const c = closedByAdeia.get(id);
+  if (!c) return;
+  // Το onOk δένεται μέσα στο showConfirm σε κάθε άνοιγμα (shared confirm-modal)
+  showConfirm(`Ξεκλείδωμα του κλεισίματος #${c.id} (${fmtDate(c.apo)} – ${fmtDate(c.eos)}); Οι κινήσεις θα ξαναγίνουν επεξεργάσιμες και ορατές.`, async () => {
+    try {
+      await py('reopen_period', { id: c.id });
+      window._showToast?.('🔓 Η άδεια ξεκλειδώθηκε.', 'success');
+      await loadAdeies();
+      const a = allAdeies.find(x => x.id === id);
+      if (a) await fillAdeiaForm(a);
+    } catch (e) { alert('Σφάλμα: ' + e.message); }
+  });
 }

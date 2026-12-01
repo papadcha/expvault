@@ -101,6 +101,7 @@
       <div class="stat-card"><div class="stat-val" id="stat-epistrofi">—</div><div class="stat-label">Παραστατικά Επιστροφών</div></div>
       <div class="stat-card"><div class="stat-val" id="stat-ylika">—</div><div class="stat-label">Είδη Υλικών</div></div>
     </div>
+    <div id="dash-alerts"></div>
     <div class="card">
       <div class="card-title">Υπόλοιπα Αδειών ανά Κατηγορία</div>
       <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Εγκεκριμένη ποσότητα άδειας μείον χρησιμοποιημένη (αγορές − επιστροφές).</p>
@@ -525,6 +526,10 @@
               </select>
             </div>
           </div>
+          <div class="form-row">
+            <div><label>Κλεισμένη περίοδος <span style="font-weight:400;color:var(--muted);font-size:12px;">(προαιρετικά — συμπληρώνει τις ημερομηνίες και την άδεια)</span></label>
+              <select id="exp-kleisimo" onchange="fillExportFromKleisimo()"><option value="">— Όχι —</option></select></div>
+          </div>
           <div class="form-row cols-2">
             <div><label>Από ημερομηνία</label><input type="date" id="exp-apo"></div>
             <div><label>Έως ημερομηνία</label><input type="date" id="exp-eos"></div>
@@ -688,7 +693,10 @@
           <button class="btn btn-success" onclick="saveAdeia()">💾 Αποθήκευση</button>
           <button class="btn btn-outline" onclick="clearAdeiaForm()">✖</button>
           <button class="btn btn-danger btn-sm" id="adeia-del-btn" onclick="deleteAdeia()" style="display:none;">🗑 Διαγραφή</button>
+          <button class="btn btn-outline btn-sm" id="adeia-close-btn" onclick="openCloseAdeia()" style="display:none;">🔒 Κλείσιμο άδειας</button>
+          <button class="btn btn-outline btn-sm" id="adeia-reopen-btn" onclick="reopenAdeia()" style="display:none;">🔓 Ξεκλείδωμα</button>
         </div>
+        <div id="adeia-lock-status" style="display:none;margin-top:10px;font-size:12px;padding:8px 10px;border-radius:6px;background:#fffaf0;border:1px solid #f6ad55;color:#7b341e;"></div>
 
         <!-- Εγκεκριμένες ποσότητες — εμφανίζεται μόνο κατά επεξεργασία -->
         <div id="adeia-ylika-section" style="display:none;margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
@@ -703,7 +711,7 @@
             </tr></thead>
             <tbody id="adeia-ylika-body"></tbody>
           </table>
-          <div style="display:flex;gap:8px;margin-top:8px;align-items:flex-end;">
+          <div id="adeia-ylika-add-row" style="display:flex;gap:8px;margin-top:8px;align-items:flex-end;">
             <div style="flex:2;"><label style="font-size:11px;">Κατηγορία</label>
               <select id="adeia-katigoria-new" style="width:100%;">
                 <option value="">— Επιλογή —</option>
@@ -739,6 +747,24 @@
             <button class="btn btn-danger btn-sm" id="adeia-file-remove" onclick="adeiaRemoveFile()" style="display:none;">🗑 Αφαίρεση</button>
           </div>
           <div style="font-size:11px;color:var(--muted);margin-top:6px;">Ένα πολυσέλιδο PDF ανά άδεια (έως 30 MB). Η προεπισκόπηση ανοίγει σε ξεχωριστό παράθυρο — και με κλικ στη γραμμή της άδειας στη λίστα (πράσινα γράμματα: σε ισχύ, κόκκινα: ληγμένη· χρωματίζονται μόνο άδειες με αντίγραφο και καταχωρημένες ποσότητες). Το αρχείο δεν περιλαμβάνεται στο backup.</div>
+        </div>
+      </div>
+
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">🔒 Κλεισίματα περιόδων</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Η κλεισμένη περίοδος κλειδώνεται απόλυτα και κρύβεται από τις προβολές εργασίας· εκτυπώνεται από τη σελίδα «Εκτύπωση / Εξαγωγή». Κλείσιμο μιας άδειας γίνεται από τη φόρμα της (επιλέξτε άδεια → «🔒 Κλείσιμο άδειας»).</p>
+      <table><thead><tr><th>#</th><th>Τύπος</th><th>Άδεια</th><th>Εύρος</th><th>Κατάσταση</th><th>Σημείωση</th><th></th></tr></thead><tbody id="kleisimata-body"></tbody></table>
+      <div class="form-row cols-2" style="margin-top:12px;align-items:flex-end;">
+        <div><label>Κλείσιμο ημερολογιακού έτους (όλες οι άδειες)</label>
+          <div style="display:flex;gap:8px;"><input type="number" id="close-year-input" min="2000" max="2100" style="width:100px;"><input type="text" id="close-year-note" placeholder="Σημείωση (προαιρετική)" style="flex:1;"></div></div>
+        <div><button class="btn btn-outline" id="close-year-btn" onclick="closeYear()">🔒 Κλείσιμο έτους</button></div>
+      </div>
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;font-size:13px;">
+        <strong>Αύξων αριθμός βιβλίου:</strong> επόμενος = <span class="mono" id="auxon-current">—</span>
+        <span style="color:var(--muted);font-size:12px;"> — συνεχίζει πάντα· αλλάζει μόνο με δική σας απόφαση.</span>
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+          <input type="number" id="auxon-new" min="1" placeholder="Νέος επόμενος αριθμός" style="width:200px;">
+          <button class="btn btn-outline btn-sm" onclick="saveAuxonCounter()">Αλλαγή</button>
         </div>
       </div>
     </div>
@@ -978,6 +1004,29 @@
   </div>
 </div>
 
+<!-- ── ΚΛΕΙΣΙΜΟ ΑΔΕΙΑΣ MODAL ── -->
+<div class="modal-overlay" id="close-adeia-modal">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-title">🔒 Κλείσιμο άδειας <span id="close-adeia-num"></span></div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Οι κινήσεις του εύρους κλειδώνονται και κρύβονται από τις προβολές εργασίας (δεν σβήνεται τίποτα). Μπορείτε να ξεκλειδώσετε οποτεδήποτε. Πριν το κλείσιμο γίνεται backup.</p>
+    <div class="form-row cols-2">
+      <div><label>Από</label><input type="date" id="close-adeia-apo"></div>
+      <div><label>Έως</label><input type="date" id="close-adeia-eos"></div>
+    </div>
+    <div class="form-row" id="close-adeia-mideniko-row">
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;">
+        <input type="checkbox" id="close-adeia-mideniko" style="margin-top:3px;">
+        <span>Μηδενισμός υπολοίπου λήξης — οι ποσότητες της άδειας μηδενίζονται (χωρίς επιστροφή/εξαγωγή). Κρατιέται στιγμιότυπο των υπολοίπων. Μόνο για ληγμένη άδεια.</span>
+      </label>
+    </div>
+    <div class="form-row"><div><label>Σημείωση (προαιρετική)</label><input type="text" id="close-adeia-simeiosi"></div></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeCloseAdeiaModal()">Άκυρο</button>
+      <button class="btn btn-success" id="close-adeia-ok" onclick="submitCloseAdeia()">🔒 Κλείσιμο</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── CONFIRM MODAL ── -->
 <div class="modal-overlay" id="confirm-modal">
   <div class="modal" style="max-width:400px;">
@@ -1089,7 +1138,7 @@ import { loadYlika, fillYlikoForm, saveYliko, deleteYliko, clearYlikoForm } from
 import { loadProm, fillPromForm, saveProm, deleteProm, clearPromForm } from './js/promitheftes.js';
 import {
   loadAdeies, fillAdeiaForm, addAdeiaYliko, removeAdeiaYliko, saveAdeia, deleteAdeia, clearAdeiaForm,
-  checkAdeiaExpiryOnStartup,
+  checkAdeiaExpiryOnStartup, openCloseAdeia, closeCloseAdeiaModal, submitCloseAdeia, reopenAdeia,
 } from './js/adeies.js';
 import { adeiaAttachFile, adeiaPreviewFile, adeiaRemoveFile } from './js/adeia-copy.js';
 import { confirmDelete } from './js/delete-confirm.js';
@@ -1103,7 +1152,8 @@ import {
   parseImportData, parseImportFolder, copyImportDataPrompt, nextImportQueueItem, skipDuplicateAndNext,
   showImportOverview, saveImportReceipt,
 } from './js/pdf-import.js';
-import { loadExportDropdowns, doExport, exportListaAgores, exportDeltioDrastiriotitas } from './js/export.js';
+import { loadExportDropdowns, doExport, exportListaAgores, exportDeltioDrastiriotitas, fillExportFromKleisimo } from './js/export.js';
+import { closeYear, reopenKleisimo, saveAuxonCounter } from './js/kleisimata.js';
 import {
   showSenario, loadYpologismos, loadYpologismosAgora, calculateYpologismos,
   kataxoriYpologismos, saveEpistrofiFromYpologismos, exportYpologismosPdf,
@@ -1125,6 +1175,8 @@ Object.assign(window, {
   fillYlikoForm, saveYliko, deleteYliko, clearYlikoForm,
   fillPromForm, saveProm, deleteProm, clearPromForm,
   fillAdeiaForm, addAdeiaYliko, removeAdeiaYliko, saveAdeia, deleteAdeia, clearAdeiaForm,
+  openCloseAdeia, closeCloseAdeiaModal, submitCloseAdeia, reopenAdeia,
+  closeYear, reopenKleisimo, saveAuxonCounter, fillExportFromKleisimo,
   confirmDelete,
   loadKiniseis, renderKiniseis, editKinisi, closeEditKinisiModal, saveEditKinisi,
   checkAdeiaYpoloipo, saveKinisi, autoKataxorisiAll, clearKinisiForm, clearFilters, toggleAgoraRefRow,

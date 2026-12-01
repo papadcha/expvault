@@ -179,6 +179,22 @@ def init_db():
                 UNIQUE(adeia_id, nomiki_katigoria)
             );
 
+            -- v3: κλείσιμο περιόδων. Μία βάση· ένα ΕΝΕΡΓΟ κλείσιμο κλειδώνει (και κρύβει) τις κινήσεις του
+            -- εύρους [apo, eos] — ETOS: όλες· ADEIA: μόνο της άδειας. Ξεκλείδωμα = katastasi 'ANAKTIMENO'.
+            CREATE TABLE IF NOT EXISTS kleisimata (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tipos TEXT NOT NULL CHECK(tipos IN ('ADEIA','ETOS')),
+                adeia_id INTEGER REFERENCES adeies(id),
+                apo TEXT NOT NULL,
+                eos TEXT NOT NULL,
+                imerominia_kleisimatos TEXT NOT NULL,
+                mideniko INTEGER NOT NULL DEFAULT 0,
+                simeiosi TEXT,
+                snapshot_json TEXT,
+                katastasi TEXT NOT NULL DEFAULT 'ENERGO' CHECK(katastasi IN ('ENERGO','ANAKTIMENO')),
+                imerominia_anaktisis TEXT
+            );
+
             INSERT OR IGNORE INTO auxon_counter(id, next_val) VALUES (1, 1);
         ''')
 
@@ -319,6 +335,141 @@ def next_auxon():
         conn.execute("UPDATE auxon_counter SET next_val=? WHERE id=1", (val+1,))
         return val
 
+def get_auxon_counter():
+    with get_db() as conn:
+        return conn.execute("SELECT next_val FROM auxon_counter WHERE id=1").fetchone()[0]
+
+def set_auxon_counter(value):
+    """Χειροκίνητη αλλαγή του επόμενου αύξοντα αριθμού (απόφαση του χειριστή — δεν γίνεται ποτέ αυτόματα)."""
+    value = int(value)
+    if value < 1:
+        raise ValueError("Ο αύξων αριθμός πρέπει να είναι τουλάχιστον 1.")
+    with get_db() as conn:
+        conn.execute("UPDATE auxon_counter SET next_val=? WHERE id=1", (value,))
+    return value
+
+# ─── ΚΛΕΙΣΙΜΟ ΠΕΡΙΟΔΩΝ (v3) ───────────────────────────────────────────────────
+
+_LOCK_MSG = "Η περίοδος είναι κλειστή (κλείσιμο #{id}: {apo} – {eos}). Ξεκλειδώστε την πρώτα για να κάνετε αλλαγές."
+
+def _assert_unlocked(conn, adeia_id, imerominia):
+    """Ρίχνει ValueError αν ενεργό κλείσιμο καλύπτει (adeia_id, imerominia)."""
+    if not imerominia:
+        return
+    r = conn.execute("""
+        SELECT id, apo, eos FROM kleisimata
+        WHERE katastasi='ENERGO' AND apo<=? AND eos>=? AND (tipos='ETOS' OR adeia_id=?)
+        LIMIT 1
+    """, (imerominia, imerominia, adeia_id or None)).fetchone()
+    if r:
+        raise ValueError(_LOCK_MSG.format(id=r[0], apo=r[1], eos=r[2]))
+
+def _assert_rows_unlocked(conn, where_sql, params=()):
+    """Ρίχνει ValueError αν κάποια από τις κινήσεις που επιλέγει το where_sql (πάνω στο alias k)
+    καλύπτεται από ενεργό κλείσιμο."""
+    r = conn.execute(f"""
+        SELECT c.id, c.apo, c.eos FROM kiniseis k
+        JOIN kleisimata c ON c.katastasi='ENERGO' AND k.imerominia BETWEEN c.apo AND c.eos
+                         AND (c.tipos='ETOS' OR c.adeia_id=k.adeia_id)
+        WHERE {where_sql} LIMIT 1
+    """, params).fetchone()
+    if r:
+        raise ValueError(_LOCK_MSG.format(id=r[0], apo=r[1], eos=r[2]))
+
+def _assert_adeia_unlocked(conn, adeia_id):
+    """Άδεια με ενεργό κλείσιμο τύπου ADEIA: δεν αλλάζουν τα στοιχεία/ποσότητές της."""
+    r = conn.execute(
+        "SELECT id, apo, eos FROM kleisimata WHERE katastasi='ENERGO' AND tipos='ADEIA' AND adeia_id=? LIMIT 1",
+        (adeia_id,)).fetchone()
+    if r:
+        raise ValueError("Η άδεια είναι κλεισμένη (κλείσιμο #%d). Ξεκλειδώστε την πρώτα." % r[0])
+
+def _valid_date(s):
+    from datetime import date
+    try:
+        return date.fromisoformat(s).isoformat()
+    except Exception:
+        raise ValueError("Μη έγκυρη ημερομηνία: %r (αναμένεται ΕΕΕΕ-ΜΜ-ΗΗ)" % (s,))
+
+def close_period(tipos, adeia_id, apo, eos, mideniko=False, simeiosi=None):
+    """Κλείνει (σφραγίζει) ένα εύρος. tipos 'ETOS' (όλες οι άδειες) ή 'ADEIA' (μία άδεια).
+    mideniko: μόνο για ADEIA που έχει λήξει — τα υπόλοιπά της εμφανίζονται 0 όσο το κλείσιμο είναι
+    ενεργό (το adeia_ylika δεν αλλάζει, άρα το ξεκλείδωμα τα επαναφέρει). Κρατά στιγμιότυπο υπολοίπων."""
+    import json
+    from datetime import date
+    if tipos not in ('ADEIA', 'ETOS'):
+        raise ValueError("Άγνωστος τύπος κλεισίματος.")
+    apo, eos = _valid_date(apo), _valid_date(eos)
+    if apo > eos:
+        raise ValueError("Η αρχή του εύρους είναι μετά το τέλος.")
+    adeia_id = int(adeia_id) if adeia_id else None
+    mideniko = bool(mideniko)
+    if tipos == 'ETOS':
+        adeia_id = None
+        if mideniko:
+            raise ValueError("Μηδενισμός επιτρέπεται μόνο στο κλείσιμο άδειας.")
+    elif not adeia_id:
+        raise ValueError("Το κλείσιμο άδειας απαιτεί άδεια.")
+    with get_db() as conn:
+        if tipos == 'ADEIA':
+            a = conn.execute("SELECT imerominia_lixis FROM adeies WHERE id=?", (adeia_id,)).fetchone()
+            if not a:
+                raise ValueError("Η άδεια δεν βρέθηκε.")
+            if mideniko and not (a[0] and a[0] < date.today().isoformat()):
+                raise ValueError("Μηδενισμός επιτρέπεται μόνο σε άδεια που έχει λήξει.")
+        # Επικάλυψη με ενεργό κλείσιμο του ίδιου πεδίου εφαρμογής
+        ov = conn.execute("""
+            SELECT id FROM kleisimata
+            WHERE katastasi='ENERGO' AND apo<=? AND eos>=?
+              AND (tipos='ETOS' OR ?='ETOS' OR adeia_id=?)
+            LIMIT 1
+        """, (eos, apo, tipos, adeia_id)).fetchone()
+        if ov:
+            raise ValueError("Το εύρος επικαλύπτεται με ενεργό κλείσιμο #%d." % ov[0])
+    # Στιγμιότυπο υπολοίπων ΠΡΙΝ το κλείσιμο/μηδενισμό
+    ypoloipa = [y for y in get_adeies_ypoloipa() if tipos == 'ETOS' or y['adeia_id'] == adeia_id]
+    with get_db() as conn:
+        n = conn.execute("""
+            SELECT COUNT(*) FROM kiniseis WHERE imerominia BETWEEN ? AND ?
+              AND (?='ETOS' OR adeia_id=?)
+        """, (apo, eos, tipos, adeia_id)).fetchone()[0]
+        snap = json.dumps({'ypoloipa': ypoloipa, 'plithos_kiniseon': n}, ensure_ascii=False)
+        cur = conn.execute("""
+            INSERT INTO kleisimata(tipos, adeia_id, apo, eos, imerominia_kleisimatos, mideniko, simeiosi, snapshot_json)
+            VALUES(?,?,?,?,?,?,?,?)
+        """, (tipos, adeia_id, apo, eos, date.today().isoformat(), int(mideniko), (simeiosi or None), snap))
+        return cur.lastrowid
+
+def reopen_period(id):
+    """Ξεκλείδωμα (ανάκτηση) κλεισμένης περιόδου — δεν σβήνεται τίποτα."""
+    from datetime import date
+    with get_db() as conn:
+        r = conn.execute("SELECT katastasi FROM kleisimata WHERE id=?", (id,)).fetchone()
+        if not r:
+            raise ValueError("Το κλείσιμο δεν βρέθηκε.")
+        if r[0] != 'ENERGO':
+            raise ValueError("Το κλείσιμο είναι ήδη ξεκλείδωτο.")
+        conn.execute("UPDATE kleisimata SET katastasi='ANAKTIMENO', imerominia_anaktisis=? WHERE id=?",
+                     (date.today().isoformat(), id))
+
+def get_kleisimata(adeia_id=None):
+    import json
+    q = """SELECT c.*, a.arithmos_adeias FROM kleisimata c LEFT JOIN adeies a ON a.id=c.adeia_id"""
+    params = []
+    if adeia_id:
+        q += " WHERE c.adeia_id=?"; params.append(adeia_id)
+    q += " ORDER BY c.id DESC"
+    with get_db() as conn:
+        out = []
+        for r in conn.execute(q, params).fetchall():
+            d = dict(r)
+            try:
+                d['snapshot'] = json.loads(d.pop('snapshot_json') or 'null')
+            except Exception:
+                d['snapshot'] = None
+            out.append(d)
+        return out
+
 # ─── ΥΛΙΚΑ ───────────────────────────────────────────────────────────────────
 
 def get_all_ylika():
@@ -409,18 +560,31 @@ def add_adeia(arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdos
 
 def update_adeia(id, arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdosis=None, imerominia_lixis=None):
     with get_db() as conn:
+        _assert_adeia_unlocked(conn, id)
         conn.execute(
             "UPDATE adeies SET arithmos_adeias=?,perigrafi=?,syntomografia_ekdousas=?,imerominia_ekdosis=?,imerominia_lixis=? WHERE id=?",
             (arithmos, perigrafi or None, syntomografia_ekdousas, imerominia_ekdosis or None, imerominia_lixis or None, id)
         )
 
+# ─── ΥΠΟΛΟΙΠΑ ΑΔΕΙΩΝ: κοινά SQL κομμάτια (v3 — κλείσιμο περιόδων) ───────────────
+# Άδεια με ΕΝΕΡΓΟ κλείσιμο με μηδενισμό: τα υπόλοιπά της εμφανίζονται 0 (χρησιμοποιημένη := εγκεκριμένη).
+# Το adeia_ylika δεν αλλάζει, άρα το ξεκλείδωμα τα επαναφέρει.
+_ZEROED_ADEIES_SQL = ("(SELECT adeia_id FROM kleisimata "
+                      "WHERE katastasi='ENERGO' AND tipos='ADEIA' AND mideniko=1)")
+_CLOSED_ADEIES_SQL = ("(SELECT adeia_id FROM kleisimata "
+                      "WHERE katastasi='ENERGO' AND tipos='ADEIA')")
+
+def _used_sql(used_alias='ks'):
+    return (f"CASE WHEN ay.adeia_id IN {_ZEROED_ADEIES_SQL} THEN ay.egekrimeni_posotita "
+            f"ELSE COALESCE({used_alias}.xrisimopoiimeni, 0.0) END")
+
 def get_adeia_ylika(adeia_id):
     """Εγκεκριμένες ποσότητες ανά νόμιμη κατηγορία για μία άδεια, με χρησιμοποιημένη & υπόλοιπο.
     Χρησιμοποιημένη = ΕΙΣΑΓΩΓΗ − ΕΠΙΣΤΡΟΦΗ αθροιστικά για όλα τα υλικά της κατηγορίας."""
     with get_db() as conn:
-        rows = conn.execute("""
+        rows = conn.execute(f"""
             SELECT ay.id, ay.adeia_id, ay.nomiki_katigoria, ay.egekrimeni_posotita,
-                   COALESCE(ks.xrisimopoiimeni, 0.0) as xrisimopoiimeni
+                   {_used_sql('ks')} as xrisimopoiimeni
             FROM adeia_ylika ay
             LEFT JOIN (
                 SELECT k.adeia_id, y.nomiki_katigoria,
@@ -445,9 +609,9 @@ def get_adeia_ylika(adeia_id):
 def get_adeia_katigoria_remaining(adeia_id, nomiki_katigoria):
     """Υπόλοιπο εγκεκριμένης ποσότητας για συγκεκριμένη άδεια + κατηγορία."""
     with get_db() as conn:
-        row = conn.execute("""
+        row = conn.execute(f"""
             SELECT ay.egekrimeni_posotita,
-                   COALESCE(ks.xrisimopoiimeni, 0.0) as xrisimopoiimeni
+                   {_used_sql('ks')} as xrisimopoiimeni
             FROM adeia_ylika ay
             LEFT JOIN (
                 SELECT k.adeia_id, y.nomiki_katigoria,
@@ -475,7 +639,7 @@ def get_adeia_low_balance_alerts(adeia_id=None, threshold_multiplier=3.0):
     αγορών αγνοούνται (δεν υπάρχει μέσος όρος για να κριθεί κατώφλι).
     Με adeia_id περιορίζεται σε μία άδεια (χρήση: αμέσως μετά από νέα καταχώρηση)."""
     with get_db() as conn:
-        rows = conn.execute("""
+        rows = conn.execute(f"""
             SELECT ay.adeia_id, a.arithmos_adeias, ay.nomiki_katigoria, ay.egekrimeni_posotita,
                    COALESCE(used.xrisimopoiimeni, 0.0) AS xrisimopoiimeni,
                    avg_purch.meso_oro AS meso_oro_agoras
@@ -497,6 +661,7 @@ def get_adeia_low_balance_alerts(adeia_id=None, threshold_multiplier=3.0):
                 GROUP BY k.adeia_id, y.nomiki_katigoria
             ) avg_purch ON avg_purch.adeia_id = ay.adeia_id AND avg_purch.nomiki_katigoria = ay.nomiki_katigoria
             WHERE (:adeia_id IS NULL OR ay.adeia_id = :adeia_id)
+              AND ay.adeia_id NOT IN {_CLOSED_ADEIES_SQL}
         """, {'adeia_id': adeia_id}).fetchall()
 
         alerts = []
@@ -521,9 +686,9 @@ def get_adeies_ypoloipa():
     """Υπόλοιπο (εγκεκριμένη - χρησιμοποιημένη) ανά άδεια/νόμιμη κατηγορία, για όλες τις
     άδειες που έχουν εγκεκριμένες ποσότητες. Χρήση: Πίνακας Ελέγχου."""
     with get_db() as conn:
-        rows = conn.execute("""
+        rows = conn.execute(f"""
             SELECT ay.adeia_id, a.arithmos_adeias, ay.nomiki_katigoria, ay.egekrimeni_posotita,
-                   COALESCE(used.xrisimopoiimeni, 0.0) AS xrisimopoiimeni
+                   {_used_sql('used')} AS xrisimopoiimeni
             FROM adeia_ylika ay
             JOIN adeies a ON a.id = ay.adeia_id
             LEFT JOIN (
@@ -552,10 +717,10 @@ def get_adeia_ypoloipa_by_katigoria(adeia_id=None):
     άδειες, ή περιορισμένο σε μία (adeia_id). Τρέχον (όχι ανά περίοδο) υπόλοιπο άδειας.
     Χρήση: Δελτίο Δραστηριότητας."""
     with get_db() as conn:
-        rows = conn.execute("""
+        rows = conn.execute(f"""
             SELECT ay.nomiki_katigoria,
                    SUM(ay.egekrimeni_posotita) AS egekrimeni_posotita,
-                   SUM(COALESCE(used.xrisimopoiimeni, 0.0)) AS xrisimopoiimeni
+                   SUM({_used_sql('used')}) AS xrisimopoiimeni
             FROM adeia_ylika ay
             LEFT JOIN (
                 SELECT k.adeia_id, y.nomiki_katigoria,
@@ -582,6 +747,7 @@ def get_adeia_ypoloipa_by_katigoria(adeia_id=None):
 
 def set_adeia_katigoria(adeia_id, nomiki_katigoria, egekrimeni_posotita):
     with get_db() as conn:
+        _assert_adeia_unlocked(conn, adeia_id)
         conn.execute("""
             INSERT INTO adeia_ylika(adeia_id, nomiki_katigoria, egekrimeni_posotita)
             VALUES(?,?,?)
@@ -590,6 +756,9 @@ def set_adeia_katigoria(adeia_id, nomiki_katigoria, egekrimeni_posotita):
 
 def delete_adeia_yliko(id):
     with get_db() as conn:
+        r = conn.execute("SELECT adeia_id FROM adeia_ylika WHERE id=?", (id,)).fetchone()
+        if r:
+            _assert_adeia_unlocked(conn, r[0])
         conn.execute("DELETE FROM adeia_ylika WHERE id=?", (id,))
 
 def get_adeia_exists(id):
@@ -607,7 +776,8 @@ def set_adeia_arxeio(id, filename):
 
 def delete_adeia(id):
     with get_db() as conn:
-        c = conn.execute("SELECT COUNT(*) FROM kiniseis WHERE adeia_id=?", (id,)).fetchone()[0]
+        _assert_adeia_unlocked(conn, id)
+        c =conn.execute("SELECT COUNT(*) FROM kiniseis WHERE adeia_id=?", (id,)).fetchone()[0]
         if c > 0:
             raise ValueError("Η άδεια χρησιμοποιείται σε κινήσεις.")
         conn.execute("DELETE FROM adeies WHERE id=?", (id,))
@@ -634,7 +804,9 @@ def check_parstatiko_exists(arithmos_parstatikos):
 
 # ─── ΚΙΝΗΣΕΙΣ ────────────────────────────────────────────────────────────────
 
-def get_kiniseis(yliko_id=None, apo=None, eos=None, tipos=None, adeia_id=None):
+def get_kiniseis(yliko_id=None, apo=None, eos=None, tipos=None, adeia_id=None, include_closed=False):
+    """include_closed=False (προεπιλογή): οι κινήσεις κλεισμένων περιόδων κρύβονται από τις προβολές εργασίας.
+    Οι εκτυπώσεις (read-only) περνούν include_closed=True."""
     sql = '''
         SELECT k.*, y.onoma as yliko_onoma, y.diatomi_mm, y.monada_metrisis, y.export_group, y.nomiki_katigoria,
                p.onoma as promitheftis_onoma, p.syntomografia as promitheftis_syntomografia, a.arithmos_adeias, a.perigrafi as ekdousa_archi, a.syntomografia_ekdousas
@@ -655,6 +827,9 @@ def get_kiniseis(yliko_id=None, apo=None, eos=None, tipos=None, adeia_id=None):
         sql += " AND k.tipos=?"; params.append(tipos)
     if adeia_id:
         sql += " AND k.adeia_id=?"; params.append(adeia_id)
+    if not include_closed:
+        sql += (" AND NOT EXISTS (SELECT 1 FROM kleisimata c WHERE c.katastasi='ENERGO'"
+                " AND k.imerominia BETWEEN c.apo AND c.eos AND (c.tipos='ETOS' OR c.adeia_id=k.adeia_id))")
     sql += " ORDER BY k.auxon_arithmos ASC"
     with get_db() as conn:
         return [dict(r) for r in conn.execute(sql, params).fetchall()]
@@ -667,6 +842,9 @@ def add_kinisi(imerominia, tipos, yliko_id, posotita, arithmos_parstatikos,
     # Δεν επιτρέπεται αποθήκευση αυτόματα υπολογισμένων καταναλώσεων
     if tipos == 'ΚΑΤΑΝΑΛΩΣΗ' and paratirishis == 'Αυτόματος υπολογισμός':
         raise ValueError("Απαγορεύεται η αποθήκευση αυτόματου υπολογισμού ως ΚΑΤΑΝΑΛΩΣΗ")
+    # Έλεγχος κλειδώματος ΠΡΙΝ το next_auxon(), ώστε να μη «καίγεται» αριθμός
+    with get_db() as conn:
+        _assert_unlocked(conn, adeia_id, imerominia)
     auxon = next_auxon()
     with get_db() as conn:
         # Auto-link κατανάλωσης στην τελευταία αγορά του ίδιου υλικού
@@ -730,6 +908,8 @@ def update_kinisi(id, imerominia, tipos, yliko_id, posotita, arithmos_parstatiko
     arithmos_parstatikos = _clean_parst(arithmos_parstatikos)
     agora_ref = _clean_parst(agora_ref)
     with get_db() as conn:
+        _assert_rows_unlocked(conn, "k.id=?", (id,))
+        _assert_unlocked(conn, adeia_id, imerominia)
         conn.execute('''
             UPDATE kiniseis SET imerominia=?,tipos=?,yliko_id=?,posotita=?,
                 arithmos_parstatikos=?,adeia_id=?,promitheftis_id=?,paratirishis=?,ypografi=?,agora_ref=?
@@ -746,6 +926,7 @@ def update_agora_ref(arithmos_parstatikos, agora_ref):
     arithmos_parstatikos = _clean_parst(arithmos_parstatikos)
     agora_ref = _clean_parst(agora_ref)
     with get_db() as conn:
+        _assert_rows_unlocked(conn, "k.arithmos_parstatikos=? AND k.tipos='ΕΠΙΣΤΡΟΦΗ'", (arithmos_parstatikos,))
         conn.execute(
             "UPDATE kiniseis SET agora_ref=? WHERE arithmos_parstatikos=? AND tipos='ΕΠΙΣΤΡΟΦΗ'",
             (agora_ref or None, arithmos_parstatikos)
@@ -753,6 +934,7 @@ def update_agora_ref(arithmos_parstatikos, agora_ref):
 
 def delete_kinisi(id):
     with get_db() as conn:
+        _assert_rows_unlocked(conn, "k.id=?", (id,))
         conn.execute("DELETE FROM kiniseis WHERE id=?", (id,))
 
 def get_last_eisagogi_parstatiko():
@@ -780,6 +962,15 @@ def batch_update_parstatiko(old_parst, new_parst=None, new_date=None,
         return 0
     vals.append(old_parst)
     with get_db() as conn:
+        # Κλείδωμα: οι υπάρχουσες γραμμές, οι επιστροφές που θα αλλάξουν agora_ref, και οι νέες τιμές ημερομηνίας/άδειας
+        _assert_rows_unlocked(conn, "k.arithmos_parstatikos=?", (old_parst,))
+        if new_parst and new_parst != old_parst:
+            _assert_rows_unlocked(conn, "k.agora_ref=? AND k.tipos='ΕΠΙΣΤΡΟΦΗ'", (old_parst,))
+        if new_date or new_adeia_id is not None:
+            for r in conn.execute("SELECT adeia_id, imerominia FROM kiniseis WHERE arithmos_parstatikos=?",
+                                  (old_parst,)).fetchall():
+                a = r[0] if new_adeia_id is None else (new_adeia_id or None)
+                _assert_unlocked(conn, a, new_date or r[1])
         conn.execute(f"UPDATE kiniseis SET {', '.join(sets)} WHERE arithmos_parstatikos=?", vals)
         n = conn.execute("SELECT changes()").fetchone()[0]
         # Ενημέρωση agora_ref σε επιστροφές εντός του ίδιου παραστατικού
@@ -955,6 +1146,15 @@ def assign_epistrofi_parstatiko(agora_ref, new_parstatiko, new_date=None):
     agora_ref = _clean_parst(agora_ref)
     new_parstatiko = _clean_parst(new_parstatiko)
     with get_db() as conn:
+        _assert_rows_unlocked(
+            conn,
+            "k.tipos='ΕΠΙΣΤΡΟΦΗ' AND k.agora_ref=? AND (k.arithmos_parstatikos IS NULL OR k.arithmos_parstatikos='')",
+            (agora_ref,))
+        if new_date:
+            for r in conn.execute(
+                    """SELECT adeia_id FROM kiniseis WHERE tipos='ΕΠΙΣΤΡΟΦΗ' AND agora_ref=?
+                       AND (arithmos_parstatikos IS NULL OR arithmos_parstatikos='')""", (agora_ref,)).fetchall():
+                _assert_unlocked(conn, r[0], new_date)
         if new_date:
             conn.execute(
                 """UPDATE kiniseis SET arithmos_parstatikos=?, imerominia=?
@@ -1008,6 +1208,7 @@ def delete_kiniseis_by_parstatiko(arithmos_parstatikos):
     """Διαγράφει όλες τις κινήσεις με συγκεκριμένο παραστατικό."""
     arithmos_parstatikos = _clean_parst(arithmos_parstatikos)
     with get_db() as conn:
+        _assert_rows_unlocked(conn, "k.arithmos_parstatikos=?", (arithmos_parstatikos,))
         conn.execute(
             "DELETE FROM kiniseis WHERE arithmos_parstatikos=?",
             (arithmos_parstatikos,)
@@ -1017,6 +1218,9 @@ def delete_parstatiko_with_related(arithmos_parstatikos, include_agora_ref=True)
     """Διαγράφει παραστατικό + επιστροφές συνδεδεμένες μέσω agora_ref."""
     arithmos_parstatikos = _clean_parst(arithmos_parstatikos)
     with get_db() as conn:
+        _assert_rows_unlocked(conn, "k.arithmos_parstatikos=?", (arithmos_parstatikos,))
+        if include_agora_ref:
+            _assert_rows_unlocked(conn, "k.agora_ref=?", (arithmos_parstatikos,))
         conn.execute("DELETE FROM kiniseis WHERE arithmos_parstatikos=?", (arithmos_parstatikos,))
         if include_agora_ref:
             conn.execute("DELETE FROM kiniseis WHERE agora_ref=?", (arithmos_parstatikos,))

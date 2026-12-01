@@ -31,6 +31,29 @@
 | `help.html`, `js/help.js`, `js/adeia-copy.js` | παράθυρο βοήθειας, renderer markdown, UI αντιγράφου |
 | `backend/bridge.spec`, `scripts/smoke-test-bridge.mjs` | `hiddenimports` + έλεγχος attach/get/remove στο smoke-test του build |
 
+## Νέο: κλείσιμο περιόδων / αδειών (2026-12-01)
+
+Σφράγιση ενός κύκλου του βιβλίου με δυνατότητα ανάκτησης. **Μία βάση, τίποτα δεν σβήνεται.**
+
+- **Πίνακας `kleisimata`** (`backend/database.py`): `tipos` (`ADEIA` | `ETOS`), `adeia_id`, εύρος `apo`–`eos`, `mideniko`, `simeiosi`,
+  `snapshot_json` (υπόλοιπα πριν το κλείσιμο), `katastasi` (`ENERGO` | `ANAKTIMENO`). Το `kiniseis` **δεν** έχει νέα στήλη: μια κίνηση
+  είναι κλειδωμένη όταν την καλύπτει ενεργό κλείσιμο (ίδιο `adeia_id` ή τύπος `ETOS`, και `imerominia` μέσα στο εύρος).
+- **Απόλυτο κλείδωμα:** το `_assert_unlocked` / `_assert_rows_unlocked` / `_assert_adeia_unlocked` καλούνται σε `add/update/delete_kinisi`,
+  `update_agora_ref`, `batch_update_parstatiko`, `assign_epistrofi_parstatiko`, `delete_kiniseis_by_parstatiko`,
+  `delete_parstatiko_with_related`, `update_adeia`, `set_adeia_katigoria`, `delete_adeia_yliko`, `delete_adeia`. Το `add_kinisi` ελέγχει **πριν**
+  το `next_auxon()` ώστε να μη «καίγεται» αριθμός. Διόρθωση = ξεκλείδωμα → διόρθωση → νέο κλείσιμο.
+- **Απόκρυψη:** το `get_kiniseis` κρύβει από προεπιλογή τις κλεισμένες κινήσεις (`include_closed=True` για εκτυπώσεις και ελέγχους). Οι εξαγωγές
+  (PDF/Excel/Word/λίστα αγορών/Δελτίο) τις περιλαμβάνουν πάντα.
+- **Μηδενισμός λήξης** (μόνο `ADEIA` που έχει λήξει): χωρίς ΕΠΙΣΤΡΟΦΗ/ΕΞΑΓΩΓΗ, τα υπόλοιπα εμφανίζονται 0 όσο το κλείσιμο είναι ενεργό
+  (`_used_sql` στις 5 συναρτήσεις υπολοίπων)· το `adeia_ylika` δεν αλλάζει, άρα το ξεκλείδωμα τα επαναφέρει. Τα low-balance alerts εξαιρούν κλεισμένες άδειες.
+- **Backup πριν το κλείσιμο** με ετικέτα `close-ΕΤΟΣ` (`backup.run_all_backups(reason=…)`)· αν υπάρχουν φάκελοι backup και αποτύχουν, δεν κλείνει τίποτα.
+  Τα τοπικά αρχεία `_close-` εξαιρούνται από το κυλιόμενο όριο.
+- **Αύξων αριθμός:** συνεχίζει· αλλάζει μόνο χειροκίνητα (`set_auxon_counter`, με επιβεβαίωση).
+- **UI:** φόρμα άδειας (🔒 Κλείσιμο / 🔓 Ξεκλείδωμα, `js/adeies.js`), κάρτα «Κλεισίματα περιόδων» με κλείσιμο έτους και αύξοντα (`js/kleisimata.js`),
+  προειδοποίηση για ληγμένες άδειες με υπόλοιπο στον Πίνακα Ελέγχου, επιλογέας «Κλεισμένη περίοδος» στις εκτυπώσεις (`js/export.js`).
+- Νέες εντολές bridge (και στο `ALLOWED_PYTHON_COMMANDS`): `close_period`, `reopen_period`, `get_kleisimata`, `get_auxon_counter`, `set_auxon_counter`.
+- **Έλεγχοι:** το `scripts/smoke-test-bridge.mjs` καλύπτει πλέον κλείσιμο/κλείδωμα/απόκρυψη/μηδενισμό/ξεκλείδωμα/αύξοντα.
+
 ## Αναβάθμιση εξαρτήσεων (2026-11-30)
 
 | Εξάρτηση | v2 | v3 |

@@ -130,7 +130,8 @@ def _do_local_backup(folder: str, max_keep: int, reason: str = None) -> dict:
     except Exception as e:
         return {'ok': False, 'error': str(e), 'folder': folder}
 
-    backups = sorted(p.glob(f'{PREFIX}*{EXT}'))
+    # Τα backups κλεισίματος περιόδου (`_close-…`) δεν σβήνονται ποτέ από το κυλιόμενο όριο
+    backups = sorted(b for b in p.glob(f'{PREFIX}*{EXT}') if '_close-' not in b.name)
     for old in backups[:-max_keep]:
         try:
             old.unlink()

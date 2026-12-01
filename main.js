@@ -167,6 +167,7 @@ const ALLOWED_PYTHON_COMMANDS = new Set([
   'get_ylika', 'add_yliko', 'update_yliko', 'delete_yliko',
   'get_promitheftes', 'add_promitheftis', 'update_promitheftis', 'delete_promitheftis',
   'get_adeies', 'add_adeia', 'update_adeia', 'get_adeia_ylika', 'get_adeies_ypoloipa',
+  'close_period', 'reopen_period', 'get_kleisimata', 'get_auxon_counter', 'set_auxon_counter',
   'get_adeia_katigoria_remaining', 'check_adeia_thresholds', 'set_adeia_katigoria',
   'delete_adeia_yliko', 'delete_adeia',
   'attach_adeia_file', 'get_adeia_file', 'remove_adeia_file',

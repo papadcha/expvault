@@ -105,6 +105,30 @@ try {
   check('remove_adeia_file σβήνει το αντίγραφο', !rm.error && rm.result?.exists === false && !existsSync(att.result?.path || 'x'));
   if (adeiaId) await call('delete_adeia', { id: adeiaId });
 
+  // 3c. Κλείσιμο περιόδων (v3): πίνακας kleisimata, κλείδωμα, απόκρυψη, ξεκλείδωμα, μηδενισμός.
+  //     Bug που πιάνει: σπασμένο migration/SQL μόνο στο packaged exe, ξεχασμένη εντολή στο bridge.
+  await call('add_yliko', { onoma: 'SMOKE-YLIKO', monada_metrisis: 'kg', nomiki_katigoria: 'ANFO' });
+  const ylikoId = (await call('get_ylika')).result?.find(y => y.onoma === 'SMOKE-YLIKO')?.id;
+  const kAdeia = (await call('add_adeia', { arithmos_adeias: 'SMOKE-KLEISIMO', imerominia_ekdosis: '2020-01-01', imerominia_lixis: '2020-12-31' })).result?.id;
+  await call('set_adeia_katigoria', { adeia_id: kAdeia, nomiki_katigoria: 'ANFO', egekrimeni_posotita: 100 });
+  const addK = (d) => call('add_kinisi', { imerominia: d, tipos: 'ΕΙΣΑΓΩΓΗ', yliko_id: ylikoId, posotita: 40, arithmos_parstatikos: 'SMOKE-P', adeia_id: kAdeia });
+  check('add_kinisi (πριν το κλείσιμο)', !(await addK('2020-06-01')).error);
+  const counterBefore = (await call('get_auxon_counter')).result;
+  const cl = await call('close_period', { tipos: 'ADEIA', adeia_id: kAdeia, apo: '2020-01-01', eos: '2020-12-31', mideniko: true, simeiosi: 'smoke' });
+  check('close_period (άδεια ληγμένη, με μηδενισμό)', !cl.error && cl.result?.id > 0);
+  check('add_kinisi σε κλεισμένη περίοδο απορρίπτεται', !!(await addK('2020-07-01')).error);
+  check('ο αύξων αριθμός δεν «καίγεται» από απορριφθείσα κίνηση', (await call('get_auxon_counter')).result === counterBefore);
+  check('get_kiniseis κρύβει κλεισμένες κινήσεις', (await call('get_kiniseis', { adeia_id: kAdeia })).result?.length === 0);
+  check('get_kiniseis include_closed τις επιστρέφει', (await call('get_kiniseis', { adeia_id: kAdeia, include_closed: true })).result?.length === 1);
+  check('μηδενισμός: υπόλοιπο άδειας = 0', (await call('get_adeies_ypoloipa')).result?.find(r => r.adeia_id === kAdeia)?.ypoloipo === 0);
+  check('κλεισμένη άδεια δεν διαγράφεται', !!(await call('delete_adeia', { id: kAdeia })).error);
+  check('get_kleisimata περιέχει στιγμιότυπο υπολοίπων', !!(await call('get_kleisimata')).result?.[0]?.snapshot);
+  check('reopen_period', !(await call('reopen_period', { id: cl.result?.id })).error);
+  check('μετά το ξεκλείδωμα: υπόλοιπο 60 και κινήσεις ορατές',
+    (await call('get_adeies_ypoloipa')).result?.find(r => r.adeia_id === kAdeia)?.ypoloipo === 60
+    && (await call('get_kiniseis', { adeia_id: kAdeia })).result?.length === 1);
+  check('set_auxon_counter', (await call('set_auxon_counter', { value: counterBefore + 5 })).result === counterBefore + 5);
+
   // 4. Κάθε μορφή εξαγωγής εγγράφου — bug: ModuleNotFoundError / NameError
   //    μόνο στο packaged exe, αόρατο σε dev mode ή σε static analysis.
   const exportChecks = [
