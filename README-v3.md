@@ -54,6 +54,19 @@
 - Νέες εντολές bridge (και στο `ALLOWED_PYTHON_COMMANDS`): `close_period`, `reopen_period`, `get_kleisimata`, `get_auxon_counter`, `set_auxon_counter`.
 - **Έλεγχοι:** το `scripts/smoke-test-bridge.mjs` καλύπτει πλέον κλείσιμο/κλείδωμα/απόκρυψη/μηδενισμό/ξεκλείδωμα/αύξοντα.
 
+## Στήσιμο σε δεύτερο υπολογιστή (dev)
+
+1. Προαπαιτούμενα: Git, **Node 26 LTS**, **Python 3.15** (στο PATH).
+2. `git clone https://github.com/papadcha/expvault.git` → `cd expvault` → `git checkout v3` (ή `git pull` αν υπάρχει ήδη clone). Τα fonts και το
+   `assets/rclone/rclone.exe` είναι μέσα στο repo.
+3. `python -m pip install -r requirements.txt` (όχι σκέτο `pip` — το PowerShell μπορεί να μην το βρίσκει) και `npm install`.
+4. `npm start`. Αν δεν ανοίγει: `node node_modules/electron/install.js` και ξανά `npm start`.
+5. **Δεδομένα:** το `backend/expvault.db` ΔΕΝ είναι στο git (`*.db`) — η εφαρμογή φτιάχνει κενή βάση. Η παραγωγική βάση
+   (`%APPDATA%\expvaultplus\expvault.db`) δεν συγχρονίζεται και δεν πρέπει να ανεβαίνει σε GitHub· αν χρειάζεται στο σπίτι, αντιγραφή με USB σε **αντίγραφο**.
+6. **Πλαστά δεδομένα για να δεις τα κλεισίματα:** `python scripts/seed-demo-closures.py` (στη ρίζα του repo) βάζει στη dev βάση 10 άδειες
+   `ΔΟΚΙΜΗ-01…10` και 5 κλεισίματα (2 ξεκλείδωτα). Αρνείται να τρέξει στην παραγωγική βάση και δεν ξαναγράφει αν υπάρχουν ήδη.
+7. Build installer (μόνο Windows): `.uild.ps1` → `dist\ExpVault+ Setup 3.0.1.exe` (δεν είναι στο git).
+
 ## Αναβάθμιση εξαρτήσεων (2026-11-30)
 
 | Εξάρτηση | v2 | v3 |
