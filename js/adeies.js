@@ -181,7 +181,7 @@ export async function loadAdeiaYlika(adeia_id) {
     return;
   }
   tbody.innerHTML = rows.map(r => {
-    const yp = r.egekrimeni_posotita - r.xrisimopoiimeni;
+    const yp = r.mideniko ? 0 : r.egekrimeni_posotita - r.xrisimopoiimeni;   // κλεισμένη με μηδενισμό: υπόλοιπο 0, «Χρησιμ.» = πραγματική χρήση
     const ypCls = yp < 0 ? 'color:#c53030;font-weight:600' : yp === 0 ? 'color:#276749' : '';
     return `<tr>
       <td>${escapeHtml(r.nomiki_katigoria)}</td>

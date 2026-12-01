@@ -5,7 +5,7 @@
 // ξαναγραφτεί από την αρχή).
 //
 // Usage:
-//   node driver.mjs dev|installed '<JSON array εντολών>'
+//   node driver.mjs dev|installed|unpacked '<JSON array εντολών>'
 //
 // Κάθε εντολή: {"cmd":"<name>","args":<οτιδήποτε>}. Εκτελούνται σειριακά,
 // το αποτέλεσμα κάθε μιας τυπώνεται σε NDJSON στο stdout.
@@ -49,6 +49,14 @@ async function launch() {
     const exePath = 'C:/Program Files/ExpVault/ExpVault.exe';
     if (!fs.existsSync(exePath)) throw new Error(`δεν βρέθηκε: ${exePath}`);
     app = await electron.launch({ executablePath: exePath, args: [], timeout: 30_000 });
+  } else if (mode === 'unpacked') {
+    // dist/win-unpacked (packaged, μετά από build.ps1) με ΞΕΧΩΡΙΣΤΟ user-data-dir (env UNPACKED_USERDATA),
+    // ώστε να μην αγγίζεται η πραγματική βάση — βάλε εκεί αντίγραφο του expvault.db αν θες πραγματικά δεδομένα.
+    const exePath = path.join(APP_DIR, 'dist', 'win-unpacked', 'ExpVault+.exe');
+    const ud = process.env.UNPACKED_USERDATA;
+    if (!fs.existsSync(exePath)) throw new Error(`δεν βρέθηκε: ${exePath} (τρέξε build.ps1)`);
+    if (!ud) throw new Error('όρισε UNPACKED_USERDATA (φάκελος δεδομένων δοκιμής, όχι %APPDATA%\\expvaultplus)');
+    app = await electron.launch({ executablePath: exePath, args: [`--user-data-dir=${ud}`], timeout: 30_000 });
   } else {
     const electronBin = path.join(APP_DIR, 'node_modules', 'electron', 'dist', 'electron.exe');
     app = await electron.launch({ executablePath: electronBin, args: [APP_DIR], timeout: 30_000 });

@@ -567,7 +567,7 @@ def update_adeia(id, arithmos, perigrafi, syntomografia_ekdousas=None, imeromini
         )
 
 # ─── ΥΠΟΛΟΙΠΑ ΑΔΕΙΩΝ: κοινά SQL κομμάτια (v3 — κλείσιμο περιόδων) ───────────────
-# Άδεια με ΕΝΕΡΓΟ κλείσιμο με μηδενισμό: τα υπόλοιπά της εμφανίζονται 0 (χρησιμοποιημένη := εγκεκριμένη).
+# Άδεια με ΕΝΕΡΓΟ κλείσιμο με μηδενισμό: το ΥΠΟΛΟΙΠΟ της εμφανίζεται 0, ενώ η «χρησιμοποιημένη» μένει η πραγματική χρήση.
 # Το adeia_ylika δεν αλλάζει, άρα το ξεκλείδωμα τα επαναφέρει.
 _ZEROED_ADEIES_SQL = ("(SELECT adeia_id FROM kleisimata "
                       "WHERE katastasi='ENERGO' AND tipos='ADEIA' AND mideniko=1)")
@@ -575,8 +575,11 @@ _CLOSED_ADEIES_SQL = ("(SELECT adeia_id FROM kleisimata "
                       "WHERE katastasi='ENERGO' AND tipos='ADEIA')")
 
 def _used_sql(used_alias='ks'):
-    return (f"CASE WHEN ay.adeia_id IN {_ZEROED_ADEIES_SQL} THEN ay.egekrimeni_posotita "
-            f"ELSE COALESCE({used_alias}.xrisimopoiimeni, 0.0) END")
+    """Πραγματική χρήση (ΕΙΣΑΓΩΓΗ − ΕΠΙΣΤΡΟΦΗ) — δεν επηρεάζεται από τον μηδενισμό."""
+    return f"COALESCE({used_alias}.xrisimopoiimeni, 0.0)"
+
+# 1/0: η άδεια του ay έχει ενεργό κλείσιμο με μηδενισμό (το υπόλοιπο εμφανίζεται 0)
+_MIDENISMOS_SQL = f"(ay.adeia_id IN {_ZEROED_ADEIES_SQL})"
 
 def get_adeia_ylika(adeia_id):
     """Εγκεκριμένες ποσότητες ανά νόμιμη κατηγορία για μία άδεια, με χρησιμοποιημένη & υπόλοιπο.
@@ -584,7 +587,7 @@ def get_adeia_ylika(adeia_id):
     with get_db() as conn:
         rows = conn.execute(f"""
             SELECT ay.id, ay.adeia_id, ay.nomiki_katigoria, ay.egekrimeni_posotita,
-                   {_used_sql('ks')} as xrisimopoiimeni
+                   {_used_sql('ks')} as xrisimopoiimeni, {_MIDENISMOS_SQL} AS mideniko
             FROM adeia_ylika ay
             LEFT JOIN (
                 SELECT k.adeia_id, y.nomiki_katigoria,
@@ -611,7 +614,7 @@ def get_adeia_katigoria_remaining(adeia_id, nomiki_katigoria):
     with get_db() as conn:
         row = conn.execute(f"""
             SELECT ay.egekrimeni_posotita,
-                   {_used_sql('ks')} as xrisimopoiimeni
+                   {_used_sql('ks')} as xrisimopoiimeni, {_MIDENISMOS_SQL} AS mideniko
             FROM adeia_ylika ay
             LEFT JOIN (
                 SELECT k.adeia_id, y.nomiki_katigoria,
@@ -630,7 +633,7 @@ def get_adeia_katigoria_remaining(adeia_id, nomiki_katigoria):
         r = dict(row)
         r['nomiki_katigoria'] = nomiki_katigoria
         r['monada_metrisis']  = MONADES_NOMIKON_KATIGORION.get(nomiki_katigoria, '')
-        r['ypoloipo'] = r['egekrimeni_posotita'] - r['xrisimopoiimeni']
+        r['ypoloipo'] = 0.0 if r['mideniko'] else r['egekrimeni_posotita'] - r['xrisimopoiimeni']
         return r
 
 def get_adeia_low_balance_alerts(adeia_id=None, threshold_multiplier=3.0):
@@ -688,7 +691,7 @@ def get_adeies_ypoloipa():
     with get_db() as conn:
         rows = conn.execute(f"""
             SELECT ay.adeia_id, a.arithmos_adeias, ay.nomiki_katigoria, ay.egekrimeni_posotita,
-                   {_used_sql('used')} AS xrisimopoiimeni
+                   {_used_sql('used')} AS xrisimopoiimeni, {_MIDENISMOS_SQL} AS mideniko
             FROM adeia_ylika ay
             JOIN adeies a ON a.id = ay.adeia_id
             LEFT JOIN (
@@ -708,7 +711,8 @@ def get_adeies_ypoloipa():
             'nomiki_katigoria': r['nomiki_katigoria'],
             'egekrimeni_posotita': r['egekrimeni_posotita'],
             'xrisimopoiimeni': round(r['xrisimopoiimeni'], 3),
-            'ypoloipo': round(r['egekrimeni_posotita'] - r['xrisimopoiimeni'], 3),
+            'ypoloipo': 0.0 if r['mideniko'] else round(r['egekrimeni_posotita'] - r['xrisimopoiimeni'], 3),
+            'mideniko': bool(r['mideniko']),
             'monada_metrisis': MONADES_NOMIKON_KATIGORION.get(r['nomiki_katigoria'], ''),
         } for r in rows]
 
@@ -720,7 +724,9 @@ def get_adeia_ypoloipa_by_katigoria(adeia_id=None):
         rows = conn.execute(f"""
             SELECT ay.nomiki_katigoria,
                    SUM(ay.egekrimeni_posotita) AS egekrimeni_posotita,
-                   SUM({_used_sql('used')}) AS xrisimopoiimeni
+                   SUM({_used_sql('used')}) AS xrisimopoiimeni,
+                   SUM(CASE WHEN {_MIDENISMOS_SQL} THEN 0.0
+                            ELSE ay.egekrimeni_posotita - {_used_sql('used')} END) AS ypoloipo
             FROM adeia_ylika ay
             LEFT JOIN (
                 SELECT k.adeia_id, y.nomiki_katigoria,
@@ -741,7 +747,7 @@ def get_adeia_ypoloipa_by_katigoria(adeia_id=None):
             result[r['nomiki_katigoria']] = {
                 'egekrimeni_posotita': egekrimeni,
                 'xrisimopoiimeni': xrisimopoiimeni,
-                'ypoloipo': round(egekrimeni - xrisimopoiimeni, 3),
+                'ypoloipo': round(r['ypoloipo'], 3),
             }
         return result
 
