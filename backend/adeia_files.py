@@ -1,12 +1,14 @@
 """Αντίγραφο (σκαναρισμένο πολυσέλιδο PDF) της άδειας, αποθηκευμένο τοπικά.
 
-Το αρχείο αντιγράφεται στον φάκελο δεδομένων (`<data_dir>/adeies/`) με όνομα που βγαίνει από το id της άδειας
-(`adeia_<id>.<ext>`), και η βάση κρατά μόνο το όνομα αρχείου (`adeies.adeia_arxeio`). Έτσι η προεπισκόπηση δεν
+Το αρχείο αντιγράφεται στον φάκελο δεδομένων (`<data_dir>/adeies/`) με όνομα που βγαίνει από τον αριθμό της άδειας
+(`adeia_<αριθμός>.pdf`, με ασφαλείς χαρακτήρες· αν υπάρχει σύγκρουση προστίθεται `_<id>`). Αν αλλάξει ο αριθμός
+της άδειας, το αρχείο μετονομάζεται αυτόματα στην επόμενη ανάγνωση (`get`). Η βάση κρατά μόνο το όνομα αρχείου (`adeies.adeia_arxeio`). Έτσι η προεπισκόπηση δεν
 σπάει αν μετακινηθεί το πρωτότυπο, και δεν υπάρχει περίπτωση διαδρομής εκτός του φακέλου.
 
 Σημείωση: το backup της εφαρμογής αντιγράφει μόνο τη βάση, όχι αυτόν τον φάκελο.
 """
 import os
+import re
 import shutil
 
 import database
@@ -28,17 +30,30 @@ def _path_for(filename: str) -> str:
     return os.path.join(_dir(), safe)
 
 
-def _remove_files_for(adeia_id: int, keep: str = None):
-    d = _dir()
-    if not os.path.isdir(d):
+def _safe(arithmos: str) -> str:
+    # Μόνο γράμματα/ψηφία (και ελληνικά), '.', '-', '_' — όλα τα υπόλοιπα (π.χ. '/', ':', κενά) γίνονται '_'
+    t = re.sub(r'[^\w.\-]+', '_', (arithmos or '').strip()).strip('._')
+    return t or 'adeia'
+
+
+def _target_name(adeia_id: int, ext: str) -> str:
+    """Όνομα αρχείου από τον αριθμό της άδειας· με `_<id>` μόνο αν το πιάνει ήδη άλλη άδεια."""
+    arithmos = database.get_adeia_arithmos(adeia_id) or ''
+    base = f'adeia_{_safe(arithmos)}'
+    name = f'{base}{ext}'
+    owner = database.find_adeia_by_arxeio(name)
+    if owner is not None and owner != adeia_id:
+        name = f'{base}_{adeia_id}{ext}'
+    return name
+
+
+def remove_by_name(name: str):
+    if not name:
         return
-    prefix = f'adeia_{int(adeia_id)}.'
-    for f in os.listdir(d):
-        if f.startswith(prefix) and f != keep:
-            try:
-                os.remove(os.path.join(d, f))
-            except OSError:
-                pass
+    try:
+        os.remove(_path_for(name))
+    except (OSError, ValueError):
+        pass
 
 
 def attach(adeia_id: int, src_path: str) -> dict:
@@ -57,13 +72,15 @@ def attach(adeia_id: int, src_path: str) -> dict:
         raise ValueError('Η άδεια δεν υπάρχει.')
 
     os.makedirs(_dir(), exist_ok=True)
-    name = f'adeia_{adeia_id}{ext}'
+    old = database.get_adeia_arxeio(adeia_id)
+    name = _target_name(adeia_id, ext)
     dest = _path_for(name)
     tmp = dest + '.tmp'
     shutil.copyfile(src_path, tmp)
     os.replace(tmp, dest)            # ατομική αντικατάσταση — δεν μένει μισό αρχείο
-    _remove_files_for(adeia_id, keep=name)  # αν το προηγούμενο είχε άλλη κατάληξη
     database.set_adeia_arxeio(adeia_id, name)
+    if old and old != name:
+        remove_by_name(old)          # προηγούμενο αρχείο με άλλο όνομα (π.χ. παλιός αριθμός)
     return get(adeia_id)
 
 
@@ -75,6 +92,18 @@ def get(adeia_id: int) -> dict:
         path = _path_for(name)
     except ValueError:
         return {'exists': False}
+    if os.path.isfile(path):
+        # Αν ο αριθμός της άδειας άλλαξε (ή το αρχείο έχει παλιό όνομα adeia_<id>) → μετονομασία
+        ext = os.path.splitext(name)[1].lower()
+        want = _target_name(int(adeia_id), ext)
+        if want != name:
+            try:
+                new_path = _path_for(want)
+                os.replace(path, new_path)
+                database.set_adeia_arxeio(int(adeia_id), want)
+                name, path = want, new_path
+            except OSError:
+                pass
     if not os.path.isfile(path):
         return {'exists': False, 'missing': True, 'name': name}  # η βάση το θυμάται, το αρχείο χάθηκε
     ext = os.path.splitext(name)[1].lower()
@@ -84,6 +113,6 @@ def get(adeia_id: int) -> dict:
 
 def remove(adeia_id: int) -> dict:
     adeia_id = int(adeia_id)
-    _remove_files_for(adeia_id)
+    remove_by_name(database.get_adeia_arxeio(adeia_id))
     database.set_adeia_arxeio(adeia_id, None)
     return {'exists': False}

@@ -133,8 +133,9 @@ def handle(cmd, payload):
 
     if cmd == 'delete_adeia':
         _id = _int_id(payload)
+        _old_file = database.get_adeia_arxeio(_id)   # πριν σβηστεί η γραμμή
         database.delete_adeia(_id)
-        adeia_files.remove(_id)  # μόνο αν η διαγραφή πέτυχε (αλλιώς το delete_adeia σηκώνει εξαίρεση)
+        adeia_files.remove_by_name(_old_file)  # μόνο αν η διαγραφή πέτυχε (αλλιώς το delete_adeia σηκώνει εξαίρεση)
         return {'ok': True}
 
     # ── ΚΙΝΗΣΕΙΣ ─────────────────────────────────────────────────────────────

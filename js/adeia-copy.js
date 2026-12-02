@@ -17,10 +17,10 @@ export async function refreshAdeiaFileSection(adeiaId = currentAdeiaId()) {
   const section = document.getElementById('adeia-file-section');
   if (!section) return;
   const forEl = document.getElementById('adeia-file-for');
-  if (forEl) forEl.textContent = adeiaId ? `— άδεια ${currentAdeiaNumber()}` : '';
+  if (forEl) forEl.textContent = '';
   if (!adeiaId) {
     const st = document.getElementById('adeia-file-status');
-    st.textContent = 'Επιλέξτε μια άδεια από τη λίστα για να επισυνάψετε ή να δείτε το αντίγραφό της.';
+    st.textContent = '— επιλέξτε μια άδεια από τη λίστα';
     st.style.color = 'var(--muted)';
     document.getElementById('adeia-file-attach').style.display = 'none';
     document.getElementById('adeia-file-preview').style.display = 'none';
@@ -38,16 +38,15 @@ export async function refreshAdeiaFileSection(adeiaId = currentAdeiaId()) {
   try { f = await py('get_adeia_file', { adeia_id: adeiaId }); } catch (e) { console.error('get_adeia_file:', e); }
 
   if (f.exists) {
-    const kb = Math.max(1, Math.round((f.size || 0) / 1024));
-    status.textContent = `📎 ${f.name} (${kb} KB)`;
+    status.textContent = `— 📎 ${f.name}`;
     status.style.color = 'var(--text)';
-    attach.textContent = '🔄 Αντικατάσταση PDF';
+    attach.textContent = '🔄 Αντικατάσταση';
   } else if (f.missing) {
-    status.textContent = `⚠️ Το αρχείο ${f.name} δεν βρέθηκε στον φάκελο δεδομένων — επισυνάψτε το ξανά.`;
+    status.textContent = `— ⚠️ δεν βρέθηκε το ${f.name}`;
     status.style.color = '#b45309';
     attach.textContent = '📎 Επισύναψη PDF';
   } else {
-    status.textContent = 'Δεν έχει επισυναφθεί αντίγραφο.';
+    status.textContent = '— δεν έχει επισυναφθεί';
     status.style.color = 'var(--muted)';
     attach.textContent = '📎 Επισύναψη PDF';
   }

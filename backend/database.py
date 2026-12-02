@@ -776,6 +776,16 @@ def get_adeia_arxeio(id):
         r = conn.execute("SELECT adeia_arxeio FROM adeies WHERE id=?", (id,)).fetchone()
         return r[0] if r else None
 
+def get_adeia_arithmos(id):
+    with get_db() as conn:
+        r = conn.execute("SELECT arithmos_adeias FROM adeies WHERE id=?", (id,)).fetchone()
+        return r[0] if r else None
+
+def find_adeia_by_arxeio(filename):
+    with get_db() as conn:
+        r = conn.execute("SELECT id FROM adeies WHERE adeia_arxeio=?", (filename,)).fetchone()
+        return r[0] if r else None
+
 def set_adeia_arxeio(id, filename):
     with get_db() as conn:
         conn.execute("UPDATE adeies SET adeia_arxeio=? WHERE id=?", (filename, id))

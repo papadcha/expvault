@@ -279,16 +279,45 @@ body.electron .main    { margin-top: 36px; height: calc(100vh - 36px); min-heigh
 .gap-8 { gap: 8px; }
 
 /* ── Σελίδα Άδειες: πιο συμπαγής διάταξη, ώστε η κάρτα «Κλεισίματα περιόδων» να φαίνεται χωρίς πολλή κύλιση ── */
-#page-adeies .page-header { margin-bottom: 14px; }
-#page-adeies .grid-2 { gap: 14px; }
-#page-adeies .card { padding: 14px 18px; margin-bottom: 14px; }
+#page-adeies .page-header { margin-bottom: 6px; }
+#page-adeies .grid-2 { gap: 8px 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#page-adeies .card { padding: 12px 18px; margin-bottom: 0; }
 #page-adeies .card-title { margin-bottom: 10px; padding-bottom: 8px; }
 #page-adeies .form-row { gap: 8px; margin-bottom: 8px; }
 #page-adeies label { margin-bottom: 3px; }
-#page-adeies input, #page-adeies select { padding: 5px 9px; }
+/* Φόρμα άδειας: ετικέτα αριστερά, πλαίσιο δεξιά — μία γραμμή ανά πεδίο */
+#page-adeies .card:first-child > .form-row > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+#page-adeies .card:first-child > .form-row > div > label { margin-bottom: 0; }
+#page-adeies input, #page-adeies select { padding: 3px 8px; font-size: 12px; }
+#page-adeies .btn { padding: 4px 10px; font-size: 12px; }
+#page-adeies .card:first-child > .form-row { margin-bottom: 6px; }
 #page-adeies .form-actions { margin-top: 10px; }
 #page-adeies thead th { padding: 6px 10px; }
 #page-adeies tbody td { padding: 4px 10px; }
 /* Λίστα κλεισμάτων: σταθερό ύψος ~6 γραμμών με κύλιση και σταθερή κεφαλίδα */
-#page-adeies .kleisimata-scroll { max-height: 250px; overflow-y: auto; }
+/* Η δεξιά κάρτα παίρνει το ύψος της αριστερής· η λίστα αδειών κυλίεται μέσα της */
+#page-adeies .adeies-scroll { flex: 1 1 0; min-height: 140px; overflow-y: auto; margin-bottom: 8px; }
+#page-adeies .adeies-scroll thead th { position: sticky; top: 0; background: var(--navy); z-index: 1; }
+#page-adeies .kleisimata-scroll { max-height: 190px; overflow-y: auto; }
 #page-adeies .kleisimata-scroll thead th { position: sticky; top: 0; background: var(--navy); z-index: 1; }
+
+/* Μπαλονάκι πληροφοριών κλεισίματος άδειας (hover στη λίστα) */
+#adeia-tip { display: none; position: fixed; z-index: 10000; max-width: 380px; pointer-events: none;
+  font-size: 12px; line-height: 1.45; padding: 8px 11px; border-radius: 6px;
+  background: #fffaf0; border: 1px solid #f6ad55; color: #7b341e; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+
+/* Αντίγραφο άδειας: μία γραμμή — τίτλος + κατάσταση αριστερά, κουμπιά δεξιά */
+#page-adeies .adeia-file-row { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
+#page-adeies .adeia-file-row > strong, #page-adeies .adeia-file-row > span { white-space: nowrap; }
+#page-adeies .adeia-file-status { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#page-adeies .adeia-file-row .btn { flex: none; }
+#page-adeies .ylika-scroll { max-height: 175px; overflow-y: auto; }
+#page-adeies .ylika-scroll thead th { position: sticky; top: 0; background: var(--navy); z-index: 1; }
+/* Κλείσιμο έτους + αύξων αριθμός: μία γραμμή */
+#page-adeies .kleisimata-actions { display: flex; gap: 18px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+#page-adeies .ka-block { display: flex; align-items: center; gap: 8px; }
+#page-adeies .ka-block label { margin: 0; white-space: nowrap; font-size: 12px; }
+#page-adeies .ka-year { flex: 1; min-width: 0; }
+#page-adeies .ka-auxon { padding-left: 18px; border-left: 1px solid var(--border); }
+/* Οι δύο πάνω κάρτες έχουν ελάχιστο ύψος ώστε η λίστα αδειών να δείχνει ~8 γραμμές και χωρίς επιλογή */
+#page-adeies .grid-2 > .card:nth-child(-n+2) { min-height: 445px; }

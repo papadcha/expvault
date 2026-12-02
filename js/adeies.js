@@ -15,6 +15,31 @@ async function refreshClosures() {
   closedByAdeia = new Map(list.filter(c => c.katastasi === 'ENERGO' && c.tipos === 'ADEIA').map(c => [c.adeia_id, c]));
 }
 
+// Πληροφορίες κλεισίματος άδειας — εμφανίζονται ως «μπαλονάκι» όταν το ποντίκι περνά πάνω από τη γραμμή στη λίστα
+function closureTipHtml(c) {
+  return `🔒 <strong>Κλεισμένη</strong> (${fmtDate(c.apo)} – ${fmtDate(c.eos)}, στις ${fmtDate(c.imerominia_kleisimatos)})`
+    + (c.mideniko ? ' — <strong>μηδενισμός υπολοίπου</strong>' : '')
+    + (c.simeiosi ? `<br>Σημείωση: ${escapeHtml(c.simeiosi)}` : '')
+    + '<br>Οι κινήσεις και οι ποσότητες είναι κλειδωμένες. Για διόρθωση: Ξεκλείδωμα → διόρθωση → νέο κλείσιμο.';
+}
+function adeiaTipEl() {
+  let el = document.getElementById('adeia-tip');
+  if (!el) { el = document.createElement('div'); el.id = 'adeia-tip'; document.body.appendChild(el); }
+  return el;
+}
+function showAdeiaTip(html, ev) {
+  const el = adeiaTipEl();
+  el.innerHTML = html;
+  el.style.display = 'block';
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 16;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - 12;
+  el.style.left = Math.max(8, x) + 'px';
+  el.style.top = Math.max(8, y) + 'px';
+}
+function hideAdeiaTip() { const el = document.getElementById('adeia-tip'); if (el) el.style.display = 'none'; }
+
 export async function loadAdeies() {
   if (!allYlika.length) setYlika(await py('get_ylika'));
   setAdeies(await py('get_adeies'));
@@ -38,12 +63,20 @@ export async function loadAdeies() {
     const st = rowState(a);
     const bg = st === 'valid' ? 'color:var(--status-ok);font-weight:600;' : st === 'expired' ? 'color:#dc2626;font-weight:600;' : '';
     const tip = st === 'valid' ? 'Σε ισχύ — κλικ για προβολή του εντύπου' : st === 'expired' ? 'Ληγμένη — κλικ για προβολή του εντύπου' : '';
+    const isClosed = closedByAdeia.has(a.id);
     const lock = closedByAdeia.has(a.id) ? '🔒 ' : '';
-    return `<tr style="cursor:pointer;${bg}" data-id="${a.id}" ${tip ? `title="${tip}"` : ''}>
+    return `<tr style="cursor:pointer;${bg}" data-id="${a.id}" ${tip && !isClosed ? `title="${tip}"` : ''}>
     <td><strong>${lock}${escapeHtml(a.arithmos_adeias)}</strong></td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
     <td style="white-space:nowrap">${a.imerominia_lixis ? fmtDate(a.imerominia_lixis) : '—'}</td>
   </tr>`;}).join('')||'<tr><td colspan="4" style="padding:20px;color:var(--muted)">Δεν υπάρχουν</td></tr>';
+  hideAdeiaTip();
   body.querySelectorAll('tr[data-id]').forEach(tr => {
+    const c = closedByAdeia.get(parseInt(tr.dataset.id));
+    if (c) {
+      tr.addEventListener('mouseenter', ev => showAdeiaTip(closureTipHtml(c), ev));
+      tr.addEventListener('mousemove', ev => showAdeiaTip(closureTipHtml(c), ev));
+      tr.addEventListener('mouseleave', hideAdeiaTip);
+    }
     tr.addEventListener('click', () => {
       const a = allAdeies.find(x => x.id === parseInt(tr.dataset.id));
       if (!a) return;
@@ -153,24 +186,15 @@ export async function fillAdeiaForm(a) {
 // Κλεισμένη άδεια: απόλυτο κλείδωμα — κρύβονται οι αλλαγές, εμφανίζεται «Ξεκλείδωμα»
 function applyAdeiaLockState(a) {
   const c = a ? closedByAdeia.get(a.id) : null;
-  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  const show = (id, on, shown = '') => { const el = document.getElementById(id); if (el) el.style.display = on ? shown : 'none'; };
   show('adeia-close-btn', !!a && !c);
   show('adeia-reopen-btn', !!c);
-  show('adeia-ylika-add-row', !!a && !c);
+  show('adeia-ylika-add-row', !!a && !c, 'flex');
   document.querySelectorAll('#adeia-ylika-body button').forEach(b => { b.style.display = c ? 'none' : ''; });
   const delBtn = document.getElementById('adeia-del-btn');
   if (delBtn) delBtn.disabled = !!c;
   const st = document.getElementById('adeia-lock-status');
-  if (!st) return;
-  if (c) {
-    st.style.display = '';
-    st.innerHTML = `🔒 <strong>Κλεισμένη</strong> (${fmtDate(c.apo)} – ${fmtDate(c.eos)}, στις ${fmtDate(c.imerominia_kleisimatos)})`
-      + (c.mideniko ? ' — <strong>μηδενισμός υπολοίπου</strong>' : '')
-      + (c.simeiosi ? `<br>Σημείωση: ${escapeHtml(c.simeiosi)}` : '')
-      + '<br>Οι κινήσεις και οι ποσότητες είναι κλειδωμένες. Για διόρθωση: Ξεκλείδωμα → διόρθωση → νέο κλείσιμο.';
-  } else {
-    st.style.display = 'none';
-  }
+  if (st) st.style.display = 'none';   // οι πληροφορίες κλεισίματος δείχνονται ως μπαλονάκι στη λίστα
 }
 
 export async function loadAdeiaYlika(adeia_id) {
