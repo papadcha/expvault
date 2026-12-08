@@ -509,14 +509,16 @@ function createWindow() {
 
       if (hasPaths) {
         mainWindow.webContents.send('backup-progress', 'start');
+        let complete = false;
         try {
-          await callPython('run_backup');
-          mainWindow.webContents.send('backup-progress', 'done');
+          // Το run_backup δεν πετάει σφάλμα όταν αποτυγχάνει ένας προορισμός (π.χ. NAS εκτός)
+          const r = await callPython('run_backup');
+          complete = r?.ok && (r.results || []).every(x => x.ok && !x.warning);
         } catch (err) {
           console.error('[Backup] Error on close:', err.message);
-          mainWindow.webContents.send('backup-progress', 'error');
         }
-        await new Promise(r => setTimeout(r, 900));
+        mainWindow.webContents.send('backup-progress', complete ? 'done' : 'error');
+        await new Promise(r => setTimeout(r, complete ? 900 : 3000));
       }
 
       _closeInProgress = true;

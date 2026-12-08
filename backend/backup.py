@@ -1,4 +1,4 @@
-import os, shutil, json, re, subprocess, sqlite3
+import os, shutil, json, re, socket, subprocess, sqlite3
 from datetime import datetime
 from pathlib import Path
 
@@ -12,6 +12,7 @@ DB_PATH     = Path(_data_dir) / 'expvault.db'
 TIMESTAMP_FMT = '%Y%m%d_%H%M%S'
 PREFIX = 'expvault_backup_'
 EXT    = '.db'
+ADEIES_DIR = 'adeies'  # ίδιος υποφάκελος με το adeia_files._dir()
 
 # Bundled rclone (βλ. EXPVAULT_RCLONE_PATH από main.js) — fallback στο
 # rclone του system PATH αν δεν τρέχουμε packaged (ή σε Linux/Mac).
@@ -107,6 +108,105 @@ def delete_remote(name: str) -> dict:
         return {'ok': False, 'error': str(e)}
 
 
+# ── Έλεγχος δικτυακού προορισμού (NAS) ────────────────────────────────────────
+# Αν ο NAS δεν απαντά, οι εντολές αρχείων των Windows μπορεί να κολλήσουν πολλή ώρα
+# (π.χ. στο backup της εξόδου). Γι' αυτό γίνεται πρώτα σύντομη δοκιμή σύνδεσης SMB.
+
+SMB_PORT = 445
+SMB_TIMEOUT = 4  # δευτερόλεπτα
+
+
+def _network_host(folder: str):
+    """Ο server μιας UNC διαδρομής ή αντιστοιχισμένου δίσκου (Z:)· None για τοπικό δίσκο."""
+    path = folder.replace('/', '\\')
+    if os.name == 'nt' and re.match(r'^[A-Za-z]:', path):
+        import ctypes
+        buf = ctypes.create_unicode_buffer(1024)
+        size = ctypes.c_ulong(len(buf))
+        rc = ctypes.windll.mpr.WNetGetConnectionW(path[:2], buf, ctypes.byref(size))
+        if rc not in (0, 1201):  # 1201 = αντιστοιχισμένος αλλά αποσυνδεδεμένος
+            return None
+        path = buf.value
+    if not path.startswith('\\\\') or path.startswith(('\\\\?\\', '\\\\.\\')):
+        return None
+    return path[2:].split('\\')[0] or None
+
+
+def _unreachable_error(folder: str):
+    """Μήνυμα σφάλματος αν ο δικτυακός προορισμός δεν απαντά, αλλιώς None."""
+    host = _network_host(folder)
+    if not host:
+        return None
+    try:
+        with socket.create_connection((host, SMB_PORT), timeout=SMB_TIMEOUT):
+            return None
+    except OSError:
+        return f'Ο NAS «{host}» δεν είναι προσβάσιμος — ελέγξτε το δίκτυο ή το Tailscale.'
+
+
+# ── Αντίγραφα αδειών (PDF) ────────────────────────────────────────────────────
+# Πάνε μόνο σε τοπικό φάκελο / NAS, ΠΟΤΕ σε rclone (cloud). Στον προορισμό δεν
+# σβήνεται τίποτα: αν αλλάξει ένα PDF, το παλιό μένει με ημερομηνία στο όνομα.
+
+def _same_file(a: Path, b: Path) -> bool:
+    # Μέγεθος + ώρα τροποποίησης (το copy2 τη διατηρεί), ώστε να μη διαβάζεται
+    # ολόκληρο το αρχείο μέσα από το δίκτυο σε κάθε backup.
+    sa, sb = a.stat(), b.stat()
+    return sa.st_size == sb.st_size and abs(sa.st_mtime - sb.st_mtime) < 2
+
+
+def _copy_atomic(src: Path, dest: Path):
+    tmp = dest.with_name(dest.name + '.tmp')
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dest)
+
+
+def _backup_adeies(folder: Path, ts: str) -> list:
+    """Αντιγράφει τα νέα/αλλαγμένα PDF στο <folder>/adeies. Επιστρέφει όσα απέτυχαν."""
+    source = DB_PATH.parent / ADEIES_DIR
+    if not source.is_dir():
+        return []
+    failed = []
+    for pdf in sorted(source.glob('*.pdf')):
+        try:
+            target = folder / ADEIES_DIR
+            target.mkdir(exist_ok=True)
+            dest = target / pdf.name
+            if dest.exists():
+                if _same_file(pdf, dest):
+                    continue
+                shutil.copy2(dest, target / f'{dest.stem}__{ts}{dest.suffix}')
+            _copy_atomic(pdf, dest)
+        except OSError:
+            failed.append(pdf.name)
+    return failed
+
+
+def _restore_adeies(folder: Path) -> list:
+    """Φέρνει πίσω όσα PDF αναφέρει η (μόλις επαναφερμένη) βάση και λείπουν τοπικά.
+    Υπάρχοντα τοπικά αρχεία δεν αντικαθίστανται. Επιστρέφει όσα δεν βρέθηκαν."""
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        names = [r[0] for r in conn.execute(
+            "SELECT adeia_arxeio FROM adeies WHERE COALESCE(adeia_arxeio,'') <> ''")]
+    except sqlite3.OperationalError:
+        return []  # παλιά βάση χωρίς τη στήλη
+    finally:
+        conn.close()
+
+    target = DB_PATH.parent / ADEIES_DIR
+    failed = []
+    for name in names:
+        if os.path.basename(name) != name or (target / name).exists():
+            continue
+        try:
+            target.mkdir(exist_ok=True)
+            _copy_atomic(folder / ADEIES_DIR / name, target / name)
+        except OSError:
+            failed.append(name)
+    return failed
+
+
 # ── Local backup ──────────────────────────────────────────────────────────────
 
 def _dest_name(ts: str, reason: str = None) -> str:
@@ -117,6 +217,10 @@ def _dest_name(ts: str, reason: str = None) -> str:
 
 
 def _do_local_backup(folder: str, max_keep: int, reason: str = None) -> dict:
+    error = _unreachable_error(folder)
+    if error:
+        return {'ok': False, 'error': error, 'folder': folder}
+
     p = Path(folder)
     try:
         p.mkdir(parents=True, exist_ok=True)
@@ -138,10 +242,17 @@ def _do_local_backup(folder: str, max_keep: int, reason: str = None) -> dict:
         except Exception:
             pass
 
-    return {'ok': True, 'path': str(dest), 'folder': folder}
+    result = {'ok': True, 'path': str(dest), 'folder': folder}
+    failed = _backup_adeies(p, ts)
+    if failed:
+        result['warning'] = f'Δεν αντιγράφηκαν στο {folder} τα αντίγραφα αδειών: {", ".join(failed)}'
+    return result
 
 
 def _list_local_backups(folder: str) -> list:
+    error = _unreachable_error(folder)
+    if error:
+        raise OSError(error)
     p = Path(folder)
     if not p.exists():
         return []
@@ -244,8 +355,11 @@ def _known_backup_paths() -> set:
     cfg = _load()
     known = set()
     for folder in [p for p in cfg.get('paths', []) if p]:
-        for b in list_backups(folder):
-            known.add(b['path'])
+        try:
+            for b in list_backups(folder):
+                known.add(b['path'])
+        except OSError:
+            continue  # ένας NAS εκτός δεν εμποδίζει restore από τον άλλο προορισμό
     return known
 
 
@@ -265,6 +379,10 @@ def _validate_sqlite_file(path: str) -> tuple:
 
 
 def restore_backup(path: str) -> dict:
+    if not _is_rclone(path):
+        error = _unreachable_error(path)
+        if error:
+            return {'ok': False, 'error': error}
     if path not in _known_backup_paths():
         return {'ok': False, 'error': 'Μη αναγνωρισμένο backup path — επιτρέπεται restore μόνο από τα configured backup paths.'}
 
@@ -299,6 +417,11 @@ def restore_backup(path: str) -> dict:
         shutil.copy2(source_path, tmp_dest)
         os.replace(tmp_dest, DB_PATH)
 
+        if not _is_rclone(path):
+            failed = _restore_adeies(Path(path).parent)
+            if failed:
+                return {'ok': True, 'warning': 'Η βάση επανήλθε, αλλά δεν βρέθηκαν τα αντίγραφα αδειών: '
+                                               + ', '.join(failed)}
         return {'ok': True}
     except Exception as e:
         return {'ok': False, 'error': str(e)}

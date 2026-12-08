@@ -58,8 +58,8 @@ export async function loadBackupPage() {
             </tr>`
           ).join('');
         }
-      } catch {
-        rows = `<tr><td colspan="3" style="padding:10px;color:#e57373;">Σφάλμα ανάγνωσης φακέλου</td></tr>`;
+      } catch (e) {
+        rows = `<tr><td colspan="4" style="padding:10px;color:#e57373;">Σφάλμα ανάγνωσης φακέλου: ${escapeHtml(e.message)}</td></tr>`;
       }
       listsEl.innerHTML += `
         <div style="margin-bottom:20px;">
@@ -193,10 +193,11 @@ export async function bkNow() {
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Γίνεται backup...'; }
   try {
     const r = await py('run_backup');
+    // Αποτυχία ενός προορισμού (π.χ. NAS εκτός) φαίνεται ακόμα κι αν πέτυχε ο άλλος
+    const errs = (r.results || []).map(x => x.ok ? x.warning : x.error).filter(Boolean).join('\n');
     if (r.ok) {
-      alert('Backup ολοκληρώθηκε επιτυχώς.');
+      alert(errs ? '⚠️ Backup με προβλήματα:\n' + errs : 'Backup ολοκληρώθηκε επιτυχώς.');
     } else {
-      const errs = (r.results || []).filter(x => !x.ok).map(x => x.error).join('\n');
       alert('Σφάλμα backup:\n' + (errs || r.error || 'Άγνωστο σφάλμα'));
     }
     loadBackupPage();
@@ -214,7 +215,7 @@ export async function bkRestore(path) {
       try {
         const r = await py('restore_backup', { path });
         if (r.ok) {
-          alert('✅ Επαναφορά ολοκληρώθηκε — επανεκκίνηση εφαρμογής...');
+          alert((r.warning ? '⚠️ ' + r.warning + '\n\n' : '✅ ') + 'Επαναφορά ολοκληρώθηκε — επανεκκίνηση εφαρμογής...');
           setTimeout(() => window.location.reload(), 1500);
         } else {
           alert('⚠️ Σφάλμα επαναφοράς:\n' + (r.error || 'Άγνωστο σφάλμα'));
@@ -241,7 +242,7 @@ if (window.api?.onBackupProgress) {
       msg.textContent = 'Backup ολοκληρώθηκε.';
     } else if (status === 'error') {
       icon.textContent = '⚠️';
-      msg.textContent = 'Το backup απέτυχε — κλείσιμο εφαρμογής.';
+      msg.textContent = 'Το backup δεν ολοκληρώθηκε πλήρως — ελέγξτε τη σελίδα Backup. Κλείσιμο εφαρμογής.';
     }
   });
 }
