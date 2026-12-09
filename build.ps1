@@ -13,8 +13,8 @@ Write-Host "=== ExpVault Build Script ===" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "[1/5] Installing Python dependencies..." -ForegroundColor Yellow
 
-pip install --quiet -r "$root\requirements.txt"
-if ($LASTEXITCODE -ne 0) { Write-Error "pip install failed"; exit 1 }
+python -m pip install --quiet -r "$root\requirements.txt"
+if ($LASTEXITCODE -ne 0) { Write-Error "python -m pip install failed"; exit 1 }
 
 # -- 2. PyInstaller: build bridge.exe ----------------------------------------
 Write-Host ""
