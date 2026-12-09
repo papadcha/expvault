@@ -155,8 +155,11 @@ const PRESENCE_INTERVAL_MS = 90 * 1000; // εντός του 1-2 λεπτών τ
 let presenceInterval = null;
 
 function startPresenceHeartbeat() {
-  const sendOnce = () => callPython('send_heartbeat').catch(e =>
-    console.error('[Presence] heartbeat απέτυχε:', e.message));
+  // Heartbeat + ανανέωση του δικαιώματος καταχώρησης (lease) στον ίδιο κύκλο.
+  const sendOnce = () => callPython('send_heartbeat')
+    .catch(e => console.error('[Presence] heartbeat απέτυχε:', e.message))
+    .then(() => callPython('lease_tick'))
+    .catch(e => console.error('[Lease] ανανέωση απέτυχε:', e.message));
   sendOnce();
   presenceInterval = setInterval(sendOnce, PRESENCE_INTERVAL_MS);
 }
@@ -189,6 +192,7 @@ const ALLOWED_PYTHON_COMMANDS = new Set([
   'list_backups', 'restore_backup',
   'list_rclone_remotes', 'list_remotes_detail', 'delete_remote',
   'list_presence', 'get_presence_status', 'whoami',
+  'lease_status', 'lease_acquire', 'lease_takeover',
 ]);
 
 function setupIPC() {
@@ -519,6 +523,11 @@ function createWindow() {
         }
         mainWindow.webContents.send('backup-progress', complete ? 'done' : 'error');
         await new Promise(r => setTimeout(r, complete ? 900 : 3000));
+      }
+
+      // Άφημα του δικαιώματος καταχώρησης (μετά το backup), ώστε να μπορεί να πάρει άλλος αμέσως.
+      try { await callPython('lease_release'); } catch (err) {
+        console.error('[Lease] release απέτυχε:', err.message);
       }
 
       _closeInProgress = true;

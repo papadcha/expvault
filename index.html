@@ -89,6 +89,9 @@
 <!-- MAIN CONTENT -->
 <main class="main">
 
+  <!-- Δικαίωμα καταχώρησης: εμφανίζεται μόνο όταν ο υπολογιστής είναι σε «μόνο προβολή» -->
+  <div id="lease-banner" class="lease-banner" style="display:none;"></div>
+
   <!-- ── DASHBOARD ── -->
   <div class="page active" id="page-dashboard">
     <div class="page-header">
@@ -1130,6 +1133,7 @@ import { escapeHtml, py, todayInput, _lock, fmtDate, showConfirm, closeConfirm, 
 import { tplReset, tplLoadPdf, tplCapture, tplPreview, tplSave, loadTplList, tplDelete, tplExport, tplImport } from './js/templates.js';
 import { loadBackupPage, bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore } from './js/backup.js';
 import { submitVersionIssueReport, showVersionHistory, refreshPresenceList, updateSidebarPresenceBadge } from './js/version-notice.js';
+import { refreshLeaseBanner, leaseAcquire, leaseTakeover } from './js/lease.js';
 import { loadDropdowns } from './js/state.js';
 import { loadDashboard, loadApothemates } from './js/dashboard.js';
 import { loadYlika, fillYlikoForm, saveYliko, deleteYliko, clearYlikoForm } from './js/ylika.js';
@@ -1170,6 +1174,7 @@ Object.assign(window, {
   bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore,
   submitVersionIssueReport, showVersionHistory, refreshPresenceList,
   closeConfirm,
+  leaseAcquire, leaseTakeover,
   fillYlikoForm, saveYliko, deleteYliko, clearYlikoForm,
   fillPromForm, saveProm, deleteProm, clearPromForm,
   fillAdeiaForm, addAdeiaYliko, removeAdeiaYliko, saveAdeia, deleteAdeia, clearAdeiaForm,
@@ -1299,6 +1304,8 @@ checkAdeiaBackupsOnStartup();
 checkAdeiaExpiryOnStartup();
 updateSidebarPresenceBadge();
 setInterval(updateSidebarPresenceBadge, 60000);
+refreshLeaseBanner();
+setInterval(refreshLeaseBanner, 5000);
 </script>
 </body>
 </html>

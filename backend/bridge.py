@@ -39,6 +39,31 @@ import exports
 import backup
 import adeia_files
 import presence
+import lease
+
+# Δικαίωμα καταχώρησης: όταν ο υπολογιστής ΔΕΝ το έχει (μόνο προβολή) επιτρέπονται μόνο οι εντολές
+# ανάγνωσης και όσες δεν αγγίζουν τη βάση. Fail-closed: κάθε εντολή που δεν αναγνωρίζεται ως
+# ανάγνωση απορρίπτεται, ώστε μια νέα εντολή εγγραφής να μην παρακάμπτει σιωπηλά τον έλεγχο.
+_READ_PREFIXES = ('get_', 'list_', 'check_', 'export_', 'parse_', 'extract_', 'compare_',
+                  'preview_', 'build_and_preview_')
+_ALWAYS_ALLOWED = {'whoami', 'send_heartbeat', 'save_backup_config', 'run_backup', 'delete_remote',
+                   'lease_tick', 'lease_status', 'lease_acquire', 'lease_takeover', 'lease_release'}
+
+
+def _blocked_in_view_only(cmd):
+    if cmd in _ALWAYS_ALLOWED or cmd.startswith(_READ_PREFIXES):
+        return False
+    return not lease.can_write()
+
+
+def _view_only_message():
+    st = lease.get_status()
+    if st['mode'] == 'other' and st['holder']:
+        return f"Μόνο προβολή — το δικαίωμα καταχώρησης το έχει ο {st['holder']}. Η αλλαγή δεν έγινε."
+    if st['mode'] == 'unknown':
+        return 'Μόνο προβολή — κανένας προορισμός (NAS/cloud) δεν απαντά και δεν μπορώ να επαληθεύσω ότι δεν γράφει άλλος. Η αλλαγή δεν έγινε.'
+    return 'Μόνο προβολή — δεν έχεις το δικαίωμα καταχώρησης. Η αλλαγή δεν έγινε.'
+
 
 def _int_id(payload, key='id'):
     """Επιβεβαιώνει θετικό ακέραιο πριν φτάσει σε destructive delete εντολή —
@@ -52,6 +77,9 @@ def _int_id(payload, key='id'):
     return val
 
 def handle(cmd, payload):
+    if _blocked_in_view_only(cmd):
+        raise ValueError(_view_only_message())
+
     # ── ΥΛΙΚΑ ────────────────────────────────────────────────────────────────
     if cmd == 'get_ylika':
         return database.get_all_ylika()
@@ -567,6 +595,22 @@ def handle(cmd, payload):
 
     if cmd == 'whoami':
         return presence.whoami()
+
+    # ── ΔΙΚΑΙΩΜΑ ΚΑΤΑΧΩΡΗΣΗΣ (lease) ─────────────────────────────────────────
+    if cmd == 'lease_status':
+        return lease.get_status()
+
+    if cmd == 'lease_tick':
+        return lease.tick()
+
+    if cmd == 'lease_acquire':
+        return lease.acquire()
+
+    if cmd == 'lease_takeover':
+        return lease.takeover()
+
+    if cmd == 'lease_release':
+        return lease.release()
 
     return {'error': f'Άγνωστη εντολή: {cmd}'}
 
