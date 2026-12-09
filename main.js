@@ -192,7 +192,7 @@ const ALLOWED_PYTHON_COMMANDS = new Set([
   'list_backups', 'restore_backup',
   'list_rclone_remotes', 'list_remotes_detail', 'delete_remote',
   'list_presence', 'get_presence_status', 'whoami',
-  'lease_status', 'lease_acquire', 'lease_takeover',
+  'lease_status', 'lease_acquire', 'lease_takeover', 'sync_load',
 ]);
 
 function setupIPC() {

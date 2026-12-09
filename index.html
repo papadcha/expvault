@@ -1133,7 +1133,7 @@ import { escapeHtml, py, todayInput, _lock, fmtDate, showConfirm, closeConfirm, 
 import { tplReset, tplLoadPdf, tplCapture, tplPreview, tplSave, loadTplList, tplDelete, tplExport, tplImport } from './js/templates.js';
 import { loadBackupPage, bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore } from './js/backup.js';
 import { submitVersionIssueReport, showVersionHistory, refreshPresenceList, updateSidebarPresenceBadge } from './js/version-notice.js';
-import { refreshLeaseBanner, leaseAcquire, leaseTakeover } from './js/lease.js';
+import { refreshLeaseBanner, leaseAcquire, leaseTakeover, syncLoad } from './js/lease.js';
 import { loadDropdowns } from './js/state.js';
 import { loadDashboard, loadApothemates } from './js/dashboard.js';
 import { loadYlika, fillYlikoForm, saveYliko, deleteYliko, clearYlikoForm } from './js/ylika.js';
@@ -1174,7 +1174,7 @@ Object.assign(window, {
   bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore,
   submitVersionIssueReport, showVersionHistory, refreshPresenceList,
   closeConfirm,
-  leaseAcquire, leaseTakeover,
+  leaseAcquire, leaseTakeover, syncLoad,
   fillYlikoForm, saveYliko, deleteYliko, clearYlikoForm,
   fillPromForm, saveProm, deleteProm, clearPromForm,
   fillAdeiaForm, addAdeiaYliko, removeAdeiaYliko, saveAdeia, deleteAdeia, clearAdeiaForm,
@@ -1245,6 +1245,13 @@ function onPageLoad(page) {
   if (page === 'pdf-templates') loadTplList();
   if (page === 'backup')        loadBackupPage();
 }
+
+// Μετά από αυτόματη φόρτωση νεότερης βάσης από τον NAS (js/lease.js) ξαναφορτώνεται η ανοιχτή σελίδα.
+// Η «Εισαγωγή PDF» εξαιρείται: κρατά προσωρινά δεδομένα που δεν πρέπει να χαθούν.
+window._reloadCurrentPage = () => {
+  const page = document.querySelector('.page.active')?.id?.replace(/^page-/, '');
+  if (page && page !== 'pdf-import') onPageLoad(page);
+};
 
 // ── ELECTRON DETECTION ───────────────────────────────────────────────────────
 if (window.api) {

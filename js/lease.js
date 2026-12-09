@@ -1,32 +1,68 @@
-// ── ΔΙΚΑΙΩΜΑ ΚΑΤΑΧΩΡΗΣΗΣ (lease) ─────────────────────────────────────────────
+// ── ΔΙΚΑΙΩΜΑ ΚΑΤΑΧΩΡΗΣΗΣ (lease) + ΣΥΓΧΡΟΝΙΣΜΟΣ ΒΑΣΗΣ ───────────────────────────
 // Ένας μόνο υπολογιστής γράφει κάθε φορά. Το bridge απορρίπτει τις αλλαγές όταν δεν έχεις το δικαίωμα·
-// εδώ δείχνουμε την κατάσταση και τα κουμπιά απόκτησης/ανάληψης. Το polling διαβάζει την τελευταία
-// γνωστή κατάσταση (χωρίς I/O στον προορισμό) — η ανανέωση τρέχει στη main διεργασία κάθε ~90s.
+// εδώ δείχνουμε την κατάσταση και τα κουμπιά απόκτησης/ανάληψης/φόρτωσης. Το polling διαβάζει την
+// τελευταία γνωστή κατάσταση (χωρίς I/O στον προορισμό) — η ανανέωση και ο συγχρονισμός της βάσης
+// τρέχουν στη main διεργασία κάθε ~90s (backend/lease.py, backend/dbsync.py).
 import { py, escapeHtml, showConfirm } from './utils.js';
 
 let _last = null;
+let _seenDataVersion = null;
+
+function _fmtWhen(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleString('el-GR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function _row(text, btn = '') {
+  return `<div class="lease-row"><div style="flex:1;min-width:0;">${text}</div>${btn}</div>`;
+}
 
 function _render(st) {
   const el = document.getElementById('lease-banner');
   if (!el) return;
   _last = st;
-  // 'disabled' = δεν έχει οριστεί προορισμός (ένας υπολογιστής)· 'mine' = έχεις το δικαίωμα.
-  if (!st || st.can_write || st.mode === 'disabled') { el.style.display = 'none'; return; }
 
-  let text, btn = '';
-  if (st.mode === 'other') {
-    text = `🔒 <b>Μόνο προβολή</b> — το δικαίωμα καταχώρησης το έχει ο ${escapeHtml(st.holder || 'άλλος χρήστης')}.`;
-    btn = `<button class="btn btn-sm btn-outline" onclick="leaseTakeover()">Ανάληψη</button>`;
-  } else if (st.mode === 'unknown') {
-    text = '🔒 <b>Μόνο προβολή</b> — κανένας προορισμός (NAS/cloud) δεν απαντά, δεν μπορώ να επαληθεύσω ότι δεν γράφει άλλος.';
-    const errs = (st.destinations || []).map(d => d.error).filter(Boolean);
-    if (errs.length) text += `<div style="font-size:12px;opacity:.85;margin-top:2px;">${errs.map(escapeHtml).join(' · ')}</div>`;
-    btn = `<button class="btn btn-sm btn-outline" onclick="leaseAcquire()">Επανέλεγχος</button>`;
-  } else {
-    text = '🔒 <b>Μόνο προβολή</b> — δεν έχεις ακόμα το δικαίωμα καταχώρησης (κανείς άλλος δεν γράφει αυτή τη στιγμή).';
-    btn = `<button class="btn btn-sm btn-outline" onclick="leaseAcquire()">Απόκτηση δικαιώματος</button>`;
+  // Μετά από αυτόματη φόρτωση νεότερης βάσης: ανανέωση της ανοιχτής σελίδας.
+  if (st && typeof st.data_version === 'number') {
+    if (_seenDataVersion !== null && st.data_version > _seenDataVersion) window._reloadCurrentPage?.();
+    _seenDataVersion = st.data_version;
   }
-  el.innerHTML = `<div style="flex:1;min-width:0;">${text}</div>${btn}`;
+
+  const rows = [];
+  const sy = (st && st.sync) || {};
+
+  // 'disabled' = δεν έχει οριστεί προορισμός (ένας υπολογιστής)· τότε δεν εμφανίζεται τίποτα.
+  if (st && st.mode !== 'disabled') {
+    if (!st.can_write && !st.sync_block) {
+      if (st.mode === 'other') {
+        rows.push(_row(`🔒 <b>Μόνο προβολή</b> — το δικαίωμα καταχώρησης το έχει ο ${escapeHtml(st.holder || 'άλλος χρήστης')}.`,
+          `<button class="btn btn-sm btn-outline" onclick="leaseTakeover()">Ανάληψη</button>`));
+      } else if (st.mode === 'unknown') {
+        let t = '🔒 <b>Μόνο προβολή</b> — κανένας προορισμός (NAS/cloud) δεν απαντά, δεν μπορώ να επαληθεύσω ότι δεν γράφει άλλος.';
+        const errs = (st.destinations || []).map(d => d.error).filter(Boolean);
+        if (errs.length) t += `<div style="font-size:12px;opacity:.85;margin-top:2px;">${errs.map(escapeHtml).join(' · ')}</div>`;
+        rows.push(_row(t, `<button class="btn btn-sm btn-outline" onclick="leaseAcquire()">Επανέλεγχος</button>`));
+      } else {
+        rows.push(_row('🔒 <b>Μόνο προβολή</b> — δεν έχεις ακόμα το δικαίωμα καταχώρησης (κανείς άλλος δεν γράφει αυτή τη στιγμή).',
+          `<button class="btn btn-sm btn-outline" onclick="leaseAcquire()">Απόκτηση δικαιώματος</button>`));
+      }
+    }
+
+    // Νεότερη βάση στον NAS ενώ υπάρχουν τοπικές αλλαγές που δεν έχουν ανέβει (ή η τοπική δεν έχει ποτέ συγχρονιστεί).
+    if (sy.status === 'conflict') {
+      const by = sy.remote_by ? ` από ${escapeHtml(sy.remote_by)}` : '';
+      const when = sy.remote_uploaded ? ` (${escapeHtml(_fmtWhen(sy.remote_uploaded))})` : '';
+      rows.push(_row(
+        `🔄 <b>Βρέθηκε νεότερη βάση στον NAS</b>${by}${when}. Η τοπική βάση έχει αλλαγές που δεν έχουν ανέβει· ` +
+        `με τη φόρτωση η τοπική αποθηκεύεται χωριστά (<code>expvault_presync_…db</code>) και <b>δεν συγχωνεύεται</b>.`,
+        `<button class="btn btn-sm btn-outline" onclick="syncLoad()">Φόρτωση νεότερης</button>`));
+    } else if (st.can_write && sy.pending && (sy.status === 'unreachable' || sy.status === 'error')) {
+      rows.push(_row('⚠️ <b>Υπάρχουν αλλαγές που δεν έχουν ανεβεί στον NAS</b> — θα ανέβουν αυτόματα όταν επανέλθει.'));
+    }
+  }
+
+  if (!rows.length) { el.style.display = 'none'; return; }
+  el.innerHTML = rows.join('');
   el.style.display = 'flex';
 }
 
@@ -52,6 +88,24 @@ export function leaseTakeover() {
         const st = await py('lease_takeover');
         _render(st);
         window._showToast?.(st.can_write ? '✅ Ανέλαβες το δικαίωμα καταχώρησης' : '⚠️ Η ανάληψη δεν ολοκληρώθηκε', st.can_write ? 'success' : 'warn');
+      } catch (e) { window._showToast?.('⚠️ ' + e.message, 'error'); }
+    });
+}
+
+export function syncLoad() {
+  showConfirm(
+    'Θα φορτωθεί η νεότερη βάση από τον NAS. Η τοπική βάση, με τις αλλαγές που δεν έχουν ανέβει, θα αποθηκευτεί χωριστά στο φάκελο δεδομένων (expvault_presync_…db) και δεν θα συγχωνευθεί. Να γίνει φόρτωση;',
+    async () => {
+      try {
+        const st = await py('sync_load');
+        _render(st);
+        const r = st.load_result || {};
+        if (r.ok) {
+          window._showToast?.('✅ Φορτώθηκε η νεότερη βάση' + (r.saved_local ? ' — η τοπική αποθηκεύτηκε χωριστά' : ''), 'success');
+          window._reloadCurrentPage?.();
+        } else {
+          window._showToast?.('⚠️ Η φόρτωση απέτυχε: ' + (r.error || ''), 'error');
+        }
       } catch (e) { window._showToast?.('⚠️ ' + e.message, 'error'); }
     });
 }

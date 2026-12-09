@@ -112,9 +112,10 @@ body { font-family: var(--sans); background: var(--bg); color: var(--text); min-
 /* ── MAIN ── */
 .main { margin-left: 220px; padding: 32px; min-height: 100vh; }
 .lease-banner {
-  align-items: center; gap: 12px; margin: 0 0 20px; padding: 10px 14px; font-size: 13px;
+  flex-direction: column; align-items: stretch; gap: 8px; margin: 0 0 20px; padding: 10px 14px; font-size: 13px;
   border-radius: 8px; background: rgba(245,158,11,0.18); border: 1px solid rgba(245,158,11,0.5);
 }
+.lease-row { display: flex; align-items: center; gap: 12px; }
 .page { display: none; }
 .page.active { display: block; }
 

@@ -47,7 +47,8 @@ import lease
 _READ_PREFIXES = ('get_', 'list_', 'check_', 'export_', 'parse_', 'extract_', 'compare_',
                   'preview_', 'build_and_preview_')
 _ALWAYS_ALLOWED = {'whoami', 'send_heartbeat', 'save_backup_config', 'run_backup', 'delete_remote',
-                   'lease_tick', 'lease_status', 'lease_acquire', 'lease_takeover', 'lease_release'}
+                   'lease_tick', 'lease_status', 'lease_acquire', 'lease_takeover', 'lease_release',
+                   'sync_load'}
 
 
 def _blocked_in_view_only(cmd):
@@ -611,6 +612,9 @@ def handle(cmd, payload):
 
     if cmd == 'lease_release':
         return lease.release()
+
+    if cmd == 'sync_load':
+        return lease.load_newer()
 
     return {'error': f'Άγνωστη εντολή: {cmd}'}
 

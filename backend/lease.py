@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import backup
+import dbsync
 import presence
 
 LEASE_SUBDIR = 'lease'
@@ -39,7 +40,8 @@ TTL_SECONDS = 300        # λήξη χωρίς ανανέωση (το heartbeat 
 
 _TOKEN = uuid.uuid4().hex   # ξεχωριστό ανά διεργασία bridge
 _state = {'mode': None, 'lost': False, 'holder': None, 'error': None,
-          'destinations': [], 'checked': None}
+          'destinations': [], 'checked': None,
+          'sync': None, 'sync_block': False, 'data_version': 0, 'acquired': None}
 
 
 # ── βοηθητικά ────────────────────────────────────────────────────────────────
@@ -212,6 +214,9 @@ def _public() -> dict:
         'holder': _state['holder'],
         'error': _state['error'],
         'destinations': _state['destinations'],
+        'sync': _state['sync'],
+        'sync_block': _state['sync_block'],
+        'data_version': _state['data_version'],
         'checked': _state['checked'],
         'ttl_seconds': TTL_SECONDS,
     }
@@ -222,7 +227,7 @@ def _public() -> dict:
 def can_write() -> bool:
     if not presence._destinations():
         return True                 # ένας υπολογιστής χωρίς προορισμούς: κανένας έλεγχος
-    return _state['mode'] == 'mine'
+    return _state['mode'] == 'mine' and not _state['sync_block']
 
 
 def get_status() -> dict:
@@ -240,7 +245,7 @@ def _write_all(reads: list, me: dict, acquired: str) -> int:
     return n
 
 
-def acquire(force: bool = False) -> dict:
+def _acquire(force: bool = False) -> dict:
     """Παίρνει το δικαίωμα αν είναι ελεύθερο (ή δικό μου)· με force=True το αναλαμβάνει από άλλον."""
     if not presence._destinations():
         _remember('disabled')
@@ -284,11 +289,17 @@ def acquire(force: bool = False) -> dict:
     return _public()
 
 
+def acquire(force: bool = False) -> dict:
+    res = _acquire(force)
+    _sync_step()
+    return _public()
+
+
 def takeover() -> dict:
     return acquire(force=True)
 
 
-def tick() -> dict:
+def _tick() -> dict:
     """Περιοδική κλήση (με το heartbeat): ανανεώνει το δικαίωμα ή ανιχνεύει απώλεια/ελευθέρωση."""
     if not presence._destinations():
         _remember('disabled')
@@ -313,13 +324,60 @@ def tick() -> dict:
         ev = _evaluate(reads, me)
         _remember(ev['mode'] if ev['mode'] != 'mine' else 'free', ev.get('holder'), reads)
         return _public()
-    return acquire()                        # εκκίνηση / επανεμφάνιση προορισμού / ελεύθερο
+    return _acquire()                       # εκκίνηση / επανεμφάνιση προορισμού / ελεύθερο
+
+
+def tick() -> dict:
+    _tick()
+    _sync_step()
+    return _public()
+
+
+def _sync_step():
+    """Συγχρονισμός βάσης μετά από κάθε έλεγχο δικαιώματος (βλ. dbsync.py):
+      • νεότερη βάση στον NAS και καμία τοπική αλλαγή → φόρτωση αυτόματα (σε οποιαδήποτε κατάσταση)·
+      • νεότερη βάση ΚΑΙ τοπικές αλλαγές (σύγκρουση) → ο κάτοχος μπλοκάρεται μέχρι ρητή φόρτωση·
+      • κάτοχος με τοπικές αλλαγές → ανέβασμα (σε κάθε κύκλο, ~90s)."""
+    try:
+        st = dbsync.check()
+        if st['status'] == 'remote_newer':
+            r = dbsync.pull()
+            if r.get('ok'):
+                _state['data_version'] += 1
+            st = dbsync.check()
+        mode = _state['mode']
+        _state['sync_block'] = (mode == 'mine' and st['status'] == 'conflict')
+        if mode == 'mine' and not _state['sync_block'] and st['status'] in ('in_sync', 'no_remote') \
+                and st.get('pending'):
+            dbsync.push()
+            st = dbsync.check()
+        _state['sync'] = st
+    except Exception as e:
+        _state['sync'] = {'status': 'error', 'error': str(e), 'pending': False}
+
+
+def load_newer() -> dict:
+    """Ρητή φόρτωση της νεότερης βάσης (σύγκρουση): η τοπική κρατιέται ως expvault_presync_<ώρα>.db."""
+    r = dbsync.pull()
+    if r.get('ok'):
+        _state['data_version'] += 1
+        _state['sync_block'] = False
+    _sync_step()
+    out = _public()
+    out['load_result'] = r
+    return out
 
 
 def release() -> dict:
-    """Αφήνει το δικαίωμα (στο κλείσιμο)· σβήνει μόνο όσα ανήκουν σε αυτόν τον υπολογιστή."""
+    """Αφήνει το δικαίωμα (στο κλείσιμο): πρώτα ανεβάζει τη βάση (αν έχει αλλαγές και δεν υπάρχει
+    σύγκρουση)· σβήνει μόνο όσα ανήκουν σε αυτόν τον υπολογιστή."""
     if not presence._destinations():
         return _public()
+    if _state['mode'] == 'mine' and not _state['sync_block']:
+        try:
+            dbsync.push()
+        except Exception:
+            pass
     me = _me()
     for d, r in _read_all():
         if r['ok'] and (r.get('lease') or {}).get('holder') == me['holder']:
