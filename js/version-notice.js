@@ -141,6 +141,20 @@ function _isOnline(u) {
   return !isNaN(t) && (Date.now() - t) < PRESENCE_ONLINE_MS;
 }
 
+function _setPresenceGrey(badgeEl, labelEl, status) {
+  badgeEl.classList.remove('presence-red');
+  badgeEl.classList.add('presence-grey');
+  labelEl.textContent = '?';
+  let why = 'Δεν μπορώ να ελέγξω αν δουλεύει άλλος.';
+  if (status && status.state === 'unconfigured') {
+    why += ' Δεν έχει οριστεί προορισμός backup (σελίδα Backup).';
+  } else if (status && status.state === 'unknown') {
+    const errs = (status.destinations || []).map(d => d.error).filter(Boolean);
+    if (errs.length) why += ' ' + errs.join(' · ');
+  }
+  badgeEl.title = why;
+}
+
 // Badge στην κορυφή του sidebar: πράσινο αν δεν υπάρχει *άλλος* συνδεδεμένος
 // χρήστης (εξαιρείται το δικό μας heartbeat), κόκκινο αν υπάρχει.
 export async function updateSidebarPresenceBadge() {
@@ -148,23 +162,30 @@ export async function updateSidebarPresenceBadge() {
   const labelEl = document.getElementById('sidebar-presence-label');
   if (!badgeEl || !labelEl) return;
   try {
-    const [users, me] = await Promise.all([py('list_presence'), _getMyIdentity()]);
-    // Χωρίς γνωστή δική μας ταυτότητα δεν μπορούμε να ξεχωρίσουμε ποιος είναι «άλλος» — μένει πράσινο.
-    const others = me ? (users || []).filter(u => !(u.user === me.user && u.computer === me.computer)) : [];
+    const [status, me] = await Promise.all([py('get_presence_status'), _getMyIdentity()]);
+    // Γκρι όταν δεν μπορούμε να ελέγξουμε (δεν έχει οριστεί προορισμός ή κανένας δεν
+    // απαντά) — ΠΟΤΕ πράσινο χωρίς πραγματικό έλεγχο.
+    if (!status || status.state !== 'ok') {
+      _setPresenceGrey(badgeEl, labelEl, status);
+      return;
+    }
+    badgeEl.classList.remove('presence-grey');
+    const users = status.users || [];
+    // Χωρίς γνωστή δική μας ταυτότητα δεν μπορούμε να ξεχωρίσουμε ποιος είναι «άλλος» — δεν δηλώνουμε «ελεύθερο».
+    if (!me) { _setPresenceGrey(badgeEl, labelEl, null); return; }
+    const others = users.filter(u => !(u.user === me.user && u.computer === me.computer));
     const onlineOthers = others.filter(_isOnline);
     const online = onlineOthers.length > 0;
 
     badgeEl.classList.toggle('presence-red', online);
     labelEl.textContent = online ? `${onlineOthers.length} online` : '';
-    badgeEl.title = online
+    const partialNote = status.partial ? ' (δεν απαντά ένας από τους προορισμούς)' : '';
+    badgeEl.title = (online
       ? onlineOthers.map(u => `${u.user} (${u.computer})`).join(', ')
-      : 'Δες τι άλλαξε';
+      : 'Δες τι άλλαξε') + partialNote;
   } catch {
-    // Χωρίς configured remote/rclone το list_presence επιστρέφει απλά άδεια
-    // λίστα (χωρίς exception) — ένα throw εδώ σημαίνει κάτι πιο ασυνήθιστο,
-    // παραμένει πράσινο χωρίς ετικέτα.
-    badgeEl.classList.remove('presence-red');
-    labelEl.textContent = '';
+    // Ένα throw σημαίνει ότι δεν πήραμε απάντηση από το bridge — δεν μπορούμε να ελέγξουμε.
+    _setPresenceGrey(badgeEl, labelEl, null);
   }
 }
 
@@ -176,8 +197,21 @@ export async function refreshPresenceList() {
   const box = document.getElementById('presence-section-box');
   if (!el) return;
   try {
-    const [fetched, me] = await Promise.all([py('list_presence'), _getMyIdentity()]);
-    const users = (fetched || []).slice();
+    const [status, me] = await Promise.all([py('get_presence_status'), _getMyIdentity()]);
+    if (!status || status.state !== 'ok') {
+      // Δεν μπορούμε να ελέγξουμε — ούτε «ελεύθερο» ούτε «κανείς άλλος».
+      if (box) { box.classList.remove('presence-alert', 'presence-clear'); box.classList.add('presence-unknown'); }
+      const why = !status || status.state === 'unconfigured'
+        ? 'Δεν έχει οριστεί προορισμός backup — δεν μπορώ να ελέγξω αν δουλεύει άλλος.'
+        : 'Κανένας προορισμός δεν απαντά — δεν μπορώ να ελέγξω αν δουλεύει άλλος.';
+      const errs = ((status && status.destinations) || []).map(d => d.error).filter(Boolean);
+      el.innerHTML = `<div style="padding:12px 14px;color:var(--muted);font-size:13px;">${escapeHtml(why)}`
+        + (errs.length ? `<div style="font-size:12px;margin-top:4px;">${errs.map(escapeHtml).join('<br>')}</div>` : '')
+        + `</div>`;
+      return;
+    }
+    if (box) box.classList.remove('presence-unknown');
+    const users = (status.users || []).slice();
 
     // Όποιος βλέπει αυτή τη λίστα είναι, εξ ορισμού, online αυτή τη στιγμή —
     // αν το δικό του heartbeat δεν έχει προλάβει να συγχρονιστεί ακόμα (ή το

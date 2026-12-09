@@ -562,6 +562,9 @@ def handle(cmd, payload):
     if cmd == 'list_presence':
         return presence.list_presence()
 
+    if cmd == 'get_presence_status':
+        return presence.get_presence_status()
+
     if cmd == 'whoami':
         return presence.whoami()
 
