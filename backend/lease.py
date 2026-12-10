@@ -18,6 +18,7 @@ lease.py — δικαίωμα καταχώρησης (write lease): ένας μ�
   'other'    — το κρατά άλλος· μόνο προβολή
   'free'     — κανείς δεν το κρατά και δεν το έχω πάρει ακόμα· μόνο προβολή μέχρι την απόκτηση
   'unknown'  — υπάρχουν προορισμοί αλλά κανένας δεν απαντά· μόνο προβολή
+  'checking' — ο πρώτος έλεγχος της εκκίνησης δεν έχει ολοκληρωθεί ακόμα· μόνο προβολή (μόνο ένδειξη UI)
 Μετά από ανάληψη (takeover) από άλλον ο προηγούμενος κάτοχος μένει 'other' και ΔΕΝ το ξαναπαίρνει
 αυτόματα (lost=True) — μόνο με ρητή απόκτηση, ώστε να μη γράψει πάνω από νεότερη βάση.
 """
@@ -208,7 +209,8 @@ def _remember(mode: str, holder=None, reads=None, error=None):
 
 def _public() -> dict:
     return {
-        'mode': _state['mode'] or ('disabled' if not presence._destinations() else 'free'),
+        # None = δεν έχει γίνει ακόμα ο πρώτος έλεγχος στην εκκίνηση → 'checking' (όχι 'free': δεν το έχουμε επαληθεύσει)
+        'mode': _state['mode'] or ('disabled' if not presence._destinations() else 'checking'),
         'can_write': can_write(),
         'lost': _state['lost'],
         'holder': _state['holder'],

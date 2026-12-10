@@ -37,6 +37,9 @@ function _render(st) {
       if (st.mode === 'other') {
         rows.push(_row(`🔒 <b>Μόνο προβολή</b> — το δικαίωμα καταχώρησης το έχει ο ${escapeHtml(st.holder || 'άλλος χρήστης')}.`,
           `<button class="btn btn-sm btn-outline" onclick="leaseTakeover()">Ανάληψη</button>`));
+      } else if (st.mode === 'checking') {
+        // Πρώτος έλεγχος στην εκκίνηση σε εξέλιξη — χωρίς κουμπί, δεν έχει επαληθευτεί τίποτα ακόμα.
+        rows.push(_row('⏳ <b>Έλεγχος δικαιώματος καταχώρησης…</b> (προσωρινά μόνο προβολή)'));
       } else if (st.mode === 'unknown') {
         let t = '🔒 <b>Μόνο προβολή</b> — κανένας προορισμός (NAS/cloud) δεν απαντά, δεν μπορώ να επαληθεύσω ότι δεν γράφει άλλος.';
         const errs = (st.destinations || []).map(d => d.error).filter(Boolean);
