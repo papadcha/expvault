@@ -184,3 +184,7 @@ The in-app version-history modal reads the bundled `VERSIONS-v3.md` first, then 
 touching docs, add content to the `-v2.md` file on `v2` and to the `-v3.md` file on `v3`; don't edit
 the base files. Releasing `v3` (and routine `v2` patch releases) follows `RELEASE-CHECKLIST-v3.md` — **not** a merge
 into `main`, which is frozen; the base `RELEASE-CHECKLIST.md` is the retired v1 procedure.
+
+## Αντίγραφο του lease/presence/dbsync στο InvoiceBook (ΠΡΕΠΕΙ να μένουν συγχρονισμένα)
+
+Τα `backend/lease.py`, `backend/presence.py`, `backend/dbsync.py` θα αντιγραφούν στο InvoiceBook (`C:\invoices\backend\`) για το σχέδιο «πολλοί χρήστες μέσω NAS» (αποφασίστηκε 2026-12-14: αντιγραφή, όχι κοινό module). **Οποιαδήποτε αλλαγή σε αυτά τα αρχεία — εδώ ή στο InvoiceBook — πρέπει να περαστεί και στο άλλο repo.** Claude: κάθε φορά που επεξεργάζεσαι ένα από αυτά, ΠΡΟΕΙΔΟΠΟΙΗΣΕ τον χρήστη ρητά και πρότεινε/κάνε την αντίστοιχη αλλαγή στο άλλο repo. (Το ExpVault+ είναι σε παραγωγή· μην αλλάζεις αυτά τα αρχεία χωρίς λόγο.)
