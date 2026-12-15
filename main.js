@@ -153,6 +153,8 @@ function callPython(cmd, payload = {}) {
 
 const PRESENCE_INTERVAL_MS = 90 * 1000; // εντός του 1-2 λεπτών του spec
 let presenceInterval = null;
+let pollInterval = null;
+const LEASE_POLL_INTERVAL_MS = 5 * 1000;
 
 function startPresenceHeartbeat() {
   // Heartbeat + ανανέωση του δικαιώματος καταχώρησης (lease) στον ίδιο κύκλο.
@@ -162,6 +164,14 @@ function startPresenceHeartbeat() {
     .catch(e => console.error('[Lease] ανανέωση απέτυχε:', e.message));
   sendOnce();
   presenceInterval = setInterval(sendOnce, PRESENCE_INTERVAL_MS);
+
+  // Γρήγορος κύκλος (5″) για αιτήματα παράδοσης του δικαιώματος — χωρίς I/O στον NAS όταν δεν υπάρχει αίτημα.
+  let polling = false;
+  pollInterval = setInterval(() => {
+    if (polling) return;
+    polling = true;
+    callPython('lease_poll').catch(() => {}).finally(() => { polling = false; });
+  }, LEASE_POLL_INTERVAL_MS);
 }
 
 // Πρέπει να μείνει συγχρονισμένο με τη λίστα `if cmd == '...'` του backend/bridge.py —
@@ -193,6 +203,7 @@ const ALLOWED_PYTHON_COMMANDS = new Set([
   'list_rclone_remotes', 'list_remotes_detail', 'delete_remote',
   'list_presence', 'get_presence_status', 'whoami',
   'lease_status', 'lease_acquire', 'lease_takeover', 'sync_load', 'sync_push_force',
+  'lease_request_takeover', 'lease_poll',
 ]);
 
 function setupIPC() {
@@ -602,6 +613,7 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (presenceInterval) clearInterval(presenceInterval);
+  if (pollInterval) clearInterval(pollInterval);
   if (pythonProcess) {
     pythonProcess.stdin.end();
     pythonProcess.kill('SIGTERM');

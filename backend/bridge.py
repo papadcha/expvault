@@ -53,6 +53,7 @@ _READ_PREFIXES = ('get_', 'list_', 'check_', 'export_', 'parse_', 'extract_', 'c
                   'preview_', 'build_and_preview_')
 _ALWAYS_ALLOWED = {'whoami', 'send_heartbeat', 'save_backup_config', 'run_backup', 'delete_remote',
                    'lease_tick', 'lease_status', 'lease_acquire', 'lease_takeover', 'lease_release',
+                   'lease_request_takeover', 'lease_poll',
                    'sync_load', 'sync_push_force'}
 
 
@@ -617,6 +618,12 @@ def handle(cmd, payload):
 
     if cmd == 'lease_release':
         return lease.release()
+
+    if cmd == 'lease_request_takeover':
+        return lease.request_takeover()
+
+    if cmd == 'lease_poll':
+        return lease.poll()
 
     if cmd == 'sync_load':
         return lease.load_newer(force=bool((payload or {}).get('force')))
