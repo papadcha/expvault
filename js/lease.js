@@ -59,6 +59,10 @@ function _render(st) {
         `🔄 <b>Βρέθηκε νεότερη βάση στον NAS</b>${by}${when}. Η τοπική βάση έχει αλλαγές που δεν έχουν ανέβει· ` +
         `με τη φόρτωση η τοπική αποθηκεύεται χωριστά (<code>expvault_presync_…db</code>) και <b>δεν συγχωνεύεται</b>.`,
         `<button class="btn btn-sm btn-outline" onclick="syncLoad()">Φόρτωση νεότερης</button>`));
+    } else if (st.can_write && sy.guard_error) {
+      rows.push(_row(
+        `🛡️ <b>Η βάση δεν ανέβηκε στον NAS (προστασία)</b> — ${escapeHtml(sy.guard_error)}`,
+        `<button class="btn btn-sm btn-outline" onclick="syncPushForce()">Ανέβασμα παρ' όλα αυτά</button>`));
     } else if (st.can_write && sy.pending && (sy.status === 'unreachable' || sy.status === 'error')) {
       rows.push(_row('⚠️ <b>Υπάρχουν αλλαγές που δεν έχουν ανεβεί στον NAS</b> — θα ανέβουν αυτόματα όταν επανέλθει.'));
     }
@@ -106,9 +110,35 @@ export function syncLoad() {
         if (r.ok) {
           window._showToast?.('✅ Φορτώθηκε η νεότερη βάση' + (r.saved_local ? ' — η τοπική αποθηκεύτηκε χωριστά' : ''), 'success');
           window._reloadCurrentPage?.();
+        } else if (r.guard) {
+          // Η προστασία (dbsync._guard) κράτησε τη φόρτωση — ρητή επιβεβαίωση για να προχωρήσει.
+          showConfirm(
+            `${r.error} — Να φορτωθεί παρ' όλα αυτά; (η τοπική βάση αποθηκεύεται χωριστά)`,
+            async () => {
+              try {
+                const st2 = await py('sync_load', { force: true });
+                _render(st2);
+                const r2 = st2.load_result || {};
+                window._showToast?.(r2.ok ? '✅ Φορτώθηκε η νεότερη βάση' : '⚠️ Η φόρτωση απέτυχε: ' + (r2.error || ''), r2.ok ? 'success' : 'error');
+                if (r2.ok) window._reloadCurrentPage?.();
+              } catch (e) { window._showToast?.('⚠️ ' + e.message, 'error'); }
+            });
         } else {
           window._showToast?.('⚠️ Η φόρτωση απέτυχε: ' + (r.error || ''), 'error');
         }
+      } catch (e) { window._showToast?.('⚠️ ' + e.message, 'error'); }
+    });
+}
+
+export function syncPushForce() {
+  showConfirm(
+    `Η προστασία κράτησε το ανέβασμα της βάσης (φαίνεται κενή ή πολύ μικρότερη από αυτή στον NAS). Αν ο καθαρισμός ήταν σκόπιμος, το ανέβασμα θα αντικαταστήσει τη βάση του NAS. Να ανέβει παρ' όλα αυτά;`,
+    async () => {
+      try {
+        const st = await py('sync_push_force');
+        _render(st);
+        const r = st.push_result || {};
+        window._showToast?.(r.ok ? '✅ Η βάση ανέβηκε στον NAS' : '⚠️ Το ανέβασμα απέτυχε: ' + (r.error || ''), r.ok ? 'success' : 'error');
       } catch (e) { window._showToast?.('⚠️ ' + e.message, 'error'); }
     });
 }

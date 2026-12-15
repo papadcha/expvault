@@ -40,6 +40,11 @@ import backup
 import adeia_files
 import presence
 import lease
+import dbsync
+
+# Προστασία κενής/αποκομμένης βάσης στο dbsync (κοινός κώδικας με το InvoiceBook — οι ρυθμίσεις ανά εφαρμογή μπαίνουν εδώ).
+# Το ExpVault+ δεν έχει πίνακα εκδόσεων σχήματος, άρα δεν ορίζεται SCHEMA_CHECK.
+dbsync.GUARD_TABLES = ('ylika', 'kiniseis')
 
 # Δικαίωμα καταχώρησης: όταν ο υπολογιστής ΔΕΝ το έχει (μόνο προβολή) επιτρέπονται μόνο οι εντολές
 # ανάγνωσης και όσες δεν αγγίζουν τη βάση. Fail-closed: κάθε εντολή που δεν αναγνωρίζεται ως
@@ -48,7 +53,7 @@ _READ_PREFIXES = ('get_', 'list_', 'check_', 'export_', 'parse_', 'extract_', 'c
                   'preview_', 'build_and_preview_')
 _ALWAYS_ALLOWED = {'whoami', 'send_heartbeat', 'save_backup_config', 'run_backup', 'delete_remote',
                    'lease_tick', 'lease_status', 'lease_acquire', 'lease_takeover', 'lease_release',
-                   'sync_load'}
+                   'sync_load', 'sync_push_force'}
 
 
 def _blocked_in_view_only(cmd):
@@ -614,7 +619,10 @@ def handle(cmd, payload):
         return lease.release()
 
     if cmd == 'sync_load':
-        return lease.load_newer()
+        return lease.load_newer(force=bool((payload or {}).get('force')))
+
+    if cmd == 'sync_push_force':
+        return lease.force_push()
 
     return {'error': f'Άγνωστη εντολή: {cmd}'}
 

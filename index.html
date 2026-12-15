@@ -1133,7 +1133,7 @@ import { escapeHtml, py, todayInput, _lock, fmtDate, showConfirm, closeConfirm, 
 import { tplReset, tplLoadPdf, tplCapture, tplPreview, tplSave, loadTplList, tplDelete, tplExport, tplImport } from './js/templates.js';
 import { loadBackupPage, bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore } from './js/backup.js';
 import { submitVersionIssueReport, showVersionHistory, refreshPresenceList, updateSidebarPresenceBadge } from './js/version-notice.js';
-import { refreshLeaseBanner, leaseAcquire, leaseTakeover, syncLoad } from './js/lease.js';
+import { refreshLeaseBanner, leaseAcquire, leaseTakeover, syncLoad, syncPushForce } from './js/lease.js';
 import { loadDropdowns } from './js/state.js';
 import { loadDashboard, loadApothemates } from './js/dashboard.js';
 import { loadYlika, fillYlikoForm, saveYliko, deleteYliko, clearYlikoForm } from './js/ylika.js';
@@ -1174,7 +1174,7 @@ Object.assign(window, {
   bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore,
   submitVersionIssueReport, showVersionHistory, refreshPresenceList,
   closeConfirm,
-  leaseAcquire, leaseTakeover, syncLoad,
+  leaseAcquire, leaseTakeover, syncLoad, syncPushForce,
   fillYlikoForm, saveYliko, deleteYliko, clearYlikoForm,
   fillPromForm, saveProm, deleteProm, clearPromForm,
   fillAdeiaForm, addAdeiaYliko, removeAdeiaYliko, saveAdeia, deleteAdeia, clearAdeiaForm,

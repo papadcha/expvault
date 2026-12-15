@@ -351,16 +351,19 @@ def _sync_step():
         _state['sync_block'] = (mode == 'mine' and st['status'] == 'conflict')
         if mode == 'mine' and not _state['sync_block'] and st['status'] in ('in_sync', 'no_remote') \
                 and st.get('pending'):
-            dbsync.push()
+            pr = dbsync.push()
             st = dbsync.check()
+            if pr.get('guard'):      # η προστασία κράτησε το ανέβασμα — φαίνεται στο banner (ρητή παράκαμψη: force_push)
+                st = {**st, 'guard_error': pr.get('error')}
         _state['sync'] = st
     except Exception as e:
         _state['sync'] = {'status': 'error', 'error': str(e), 'pending': False}
 
 
-def load_newer() -> dict:
-    """Ρητή φόρτωση της νεότερης βάσης (σύγκρουση): η τοπική κρατιέται ως expvault_presync_<ώρα>.db."""
-    r = dbsync.pull()
+def load_newer(force: bool = False) -> dict:
+    """Ρητή φόρτωση της νεότερης βάσης (σύγκρουση): η τοπική κρατιέται ως expvault_presync_<ώρα>.db.
+    force=True: ο χειριστής επιβεβαίωσε ρητά τη φόρτωση παρά την προειδοποίηση της προστασίας (dbsync._guard)."""
+    r = dbsync.pull(force=force)
     if r.get('ok'):
         _state['data_version'] += 1
         _state['sync_block'] = False
@@ -368,6 +371,18 @@ def load_newer() -> dict:
     out = _public()
     out['load_result'] = r
     return out
+
+
+def force_push() -> dict:
+    """Ρητό ανέβασμα της τοπικής βάσης παρά την προειδοποίηση της προστασίας (π.χ. σκόπιμος μαζικός καθαρισμός).
+    Μόνο για τον κάτοχο του δικαιώματος."""
+    if _state['mode'] == 'mine' and not _state['sync_block']:
+        r = dbsync.push(force=True)
+        _sync_step()
+        out = _public()
+        out['push_result'] = r
+        return out
+    return _public()
 
 
 def release() -> dict:
