@@ -154,7 +154,7 @@ release assets, and verify the actual filename on GitHub before locking in any d
 
 ## Branch structure: `main` / `v2` / `v3`
 
-Decision (2026-11-30, from the maintainer): **v1 is retired, v2 is fix-only, v3 is where development happens.**
+Decision (2026-11-30, from the maintainer): **v1 is retired, v2 gets only fixes and necessary additions on explicit order (refined 2026-12-16), v3 is where development happens.**
 
 - **`main`** — ExpVault 1.x, last release v1.2.0. **Frozen: no development and no bug fixes either**
   (the earlier "bugfix-only" policy no longer applies — don't backport fixes here, don't cut v1.x
@@ -162,7 +162,9 @@ Decision (2026-11-30, from the maintainer): **v1 is retired, v2 is fix-only, v3 
   `main` via `version-check.js`'s hardcoded raw.githubusercontent.com path, and `electron-updater`
   (only in pre-1.2.0 installs) follows whatever GitHub marks "latest". Only touch it if the maintainer
   explicitly asks (e.g. documentation).
-- **`v2`** — ExpVault+ 2.0.x, **bug fixes only**. Releases are GitHub *pre-releases* tagged
+- **`v2`** — ExpVault+ 2.0.x, **only bug fixes or necessary additions** (e.g. the «Επιβραδυντές» category in 2.0.8),
+  and **only on the maintainer's explicit order**, after deciding together what to do each time. Claude: report and
+  propose, but never change or release `v2` on your own initiative. All other new work goes to `v3`. Releases are GitHub *pre-releases* tagged
   `expvaultplus-vX.Y.Z`, announced through `allowed-versions-v2.json` on the `v2` branch
   (`version-check.js`'s `checkForUpdatesV2()` — not electron-updater). `v2`'s dependency versions are
   deliberately left as they are (Electron 43, reportlab 5.0.1, pypdf 6.19.0, rclone 1.75.1).
