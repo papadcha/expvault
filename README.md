@@ -2,14 +2,14 @@
 
 Εφαρμογή διαχείρισης βιβλίου αγοράς και κατανάλωσης εκρηκτικών υλών λατομείου. Παράγει νόμιμη εκτύπωση 2 σελίδων (αγορές/επιστροφές + καταναλώσεις) και υποστηρίζει αυτόματη εισαγωγή από PDF τιμολόγια Προμηθευτή/EpsilonNet.
 
-## Download
-
-**[⬇ ExpVault-Setup-1.1.12.exe](https://github.com/papadcha/expvault/releases/latest/download/ExpVault-Setup-1.1.12.exe)** — Windows 10/11 x64 · [Τι νέο στην v1.1.12](https://github.com/papadcha/expvault/releases/tag/v1.1.12)
-
-> Δεν απαιτείται Python. Αν εμφανιστεί Windows SmartScreen, πάτα **Περισσότερες πληροφορίες → Εκτέλεση παρόλα αυτά**.
-
 > 🔧 Αυτό είναι το branch `v3` — ενεργή ανάπτυξη, δεν έχει κυκλοφορήσει ακόμα. Ξεκίνησε από το `v2`.
 > Δείτε **[README-v3.md](README-v3.md)** για τα νέα του `v3` και **[README-v2.md](README-v2.md)** για τα νέα του `v2`.
+
+## Download
+
+**[⬇ ExpVault+ 2.0.8](https://github.com/papadcha/expvault/releases/download/expvaultplus-v2.0.8/expvaultplus-setup-2.0.8.exe)** — Windows 10/11 x64, δοκιμαστικό (pre-release) · [Τι νέο στην 2.0.8](https://github.com/papadcha/expvault/releases/tag/expvaultplus-v2.0.8)
+
+> Δεν απαιτείται Python. Αν εμφανιστεί Windows SmartScreen, πάτα **Περισσότερες πληροφορίες → Εκτέλεση παρόλα αυτά**.
 
 ---
 
