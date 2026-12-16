@@ -232,7 +232,7 @@ if (window.api?.onBackupProgress) {
   const bar = document.getElementById('bk-progress');
   const icon = document.getElementById('bk-progress-icon');
   const msg  = document.getElementById('bk-progress-msg');
-  window.api.onBackupProgress(status => {
+  window.api.onBackupProgress((status, message) => {
     if (status === 'start') {
       bar.style.display = 'flex';
       icon.textContent = '💾';
@@ -241,8 +241,9 @@ if (window.api?.onBackupProgress) {
       icon.textContent = '✅';
       msg.textContent = 'Backup ολοκληρώθηκε.';
     } else if (status === 'error') {
+      bar.style.display = 'flex';   // μπορεί να μην προηγήθηκε 'start' (χωρίς backup στην έξοδο)
       icon.textContent = '⚠️';
-      msg.textContent = 'Το backup δεν ολοκληρώθηκε πλήρως — ελέγξτε τη σελίδα Backup. Κλείσιμο εφαρμογής.';
+      msg.textContent = message || 'Το backup δεν ολοκληρώθηκε πλήρως — ελέγξτε τη σελίδα Backup. Κλείσιμο εφαρμογής.';
     }
   });
 }

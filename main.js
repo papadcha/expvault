@@ -203,7 +203,7 @@ const ALLOWED_PYTHON_COMMANDS = new Set([
   'list_rclone_remotes', 'list_remotes_detail', 'delete_remote',
   'list_presence', 'get_presence_status', 'whoami',
   'lease_status', 'lease_acquire', 'lease_takeover', 'sync_load', 'sync_push_force',
-  'lease_request_takeover', 'lease_poll',
+  'lease_request_takeover', 'lease_poll', 'lease_close_prepare',
 ]);
 
 function setupIPC() {
@@ -509,6 +509,14 @@ function createWindow() {
     e.preventDefault();
 
     (async () => {
+      // Σειρά κλεισίματος: ανέβασμα βάσης → backup → άφημα δικαιώματος → κλείσιμο.
+      //  • αναγνώστης (δεν κρατά το δικαίωμα): κλείνει ΑΜΕΣΩΣ, χωρίς backup — δεν έχει αλλαγές να σώσει·
+      //  • αποτυχία ανεβάσματος ή σύγκρουση: το δικαίωμα ΔΕΝ αφήνεται και η εφαρμογή το δείχνει πριν κλείσει.
+      let prep = { role: 'single', upload: { ok: true } };
+      try { prep = await callPython('lease_close_prepare'); } catch (err) {
+        console.error('[Lease] close_prepare απέτυχε:', err.message);
+      }
+
       // Dev mode (npm start): ποτέ backup στην έξοδο — αλλιώς δεκάδες δοκιμαστικά
       // κλεισίματα την ημέρα εκτοπίζουν (max_keep) τα πραγματικά backups.
       // Επιπλέον, ο χρήστης μπορεί να το κλείσει από τη σελίδα Backup (backup_on_exit).
@@ -518,7 +526,7 @@ function createWindow() {
         // EXPVAULT_FORCE_EXIT_BACKUP=1 → επιτρέπει το backup στην έξοδο και σε dev
         // (για έλεγχο του handler του κλεισίματος χωρίς build).
         const allowExitBackup = app.isPackaged || process.env.EXPVAULT_FORCE_EXIT_BACKUP === '1';
-        hasPaths = allowExitBackup && cfg?.backup_on_exit !== false &&
+        hasPaths = prep.role !== 'viewer' && allowExitBackup && cfg?.backup_on_exit !== false &&
                    Array.isArray(cfg?.paths) && cfg.paths.some(p => p);
       } catch {}
 
@@ -537,8 +545,22 @@ function createWindow() {
       }
 
       // Άφημα του δικαιώματος καταχώρησης (μετά το backup), ώστε να μπορεί να πάρει άλλος αμέσως.
-      try { await callPython('lease_release'); } catch (err) {
-        console.error('[Lease] release απέτυχε:', err.message);
+      if (prep.role !== 'viewer') {
+        let releaseError = prep.upload?.ok === false ? (prep.upload.error || 'Η βάση δεν ανέβηκε στον NAS.') : null;
+        if (!releaseError) {
+          try {
+            const rel = await callPython('lease_release');
+            if (rel?.release_error) releaseError = rel.release_error;
+          } catch (err) {
+            console.error('[Lease] release απέτυχε:', err.message);
+          }
+        }
+        if (releaseError) {
+          console.error('[Lease] το δικαίωμα ΔΕΝ αφέθηκε:', releaseError);
+          mainWindow.webContents.send('backup-progress', 'error',
+            'Η βάση δεν ανέβηκε στον NAS — το δικαίωμα καταχώρησης παραμένει σε εσένα (θα ανέβει στο επόμενο άνοιγμα).');
+          await new Promise(r => setTimeout(r, 4000));
+        }
       }
 
       _closeInProgress = true;

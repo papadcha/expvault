@@ -46,6 +46,11 @@ import dbsync
 # Το ExpVault+ δεν έχει πίνακα εκδόσεων σχήματος, άρα δεν ορίζεται SCHEMA_CHECK.
 dbsync.GUARD_TABLES = ('ylika', 'kiniseis')
 
+# Ίδια συμπεριφορά με το InvoiceBook: το δικαίωμα καταχώρησης ΔΕΝ λήγει αυτόματα (μένει στον κάτοχο μέχρι κλείσιμο
+# ή παράδοση), και στο κλείσιμο αποτυχία ανεβάσματος της βάσης (ή σύγκρουση) = το δικαίωμα δεν αφήνεται.
+lease.AUTO_EXPIRE = False
+lease.RELEASE_REQUIRES_UPLOAD = True
+
 # Δικαίωμα καταχώρησης: όταν ο υπολογιστής ΔΕΝ το έχει (μόνο προβολή) επιτρέπονται μόνο οι εντολές
 # ανάγνωσης και όσες δεν αγγίζουν τη βάση. Fail-closed: κάθε εντολή που δεν αναγνωρίζεται ως
 # ανάγνωση απορρίπτεται, ώστε μια νέα εντολή εγγραφής να μην παρακάμπτει σιωπηλά τον έλεγχο.
@@ -53,7 +58,7 @@ _READ_PREFIXES = ('get_', 'list_', 'check_', 'export_', 'parse_', 'extract_', 'c
                   'preview_', 'build_and_preview_')
 _ALWAYS_ALLOWED = {'whoami', 'send_heartbeat', 'save_backup_config', 'run_backup', 'delete_remote',
                    'lease_tick', 'lease_status', 'lease_acquire', 'lease_takeover', 'lease_release',
-                   'lease_request_takeover', 'lease_poll',
+                   'lease_request_takeover', 'lease_poll', 'lease_close_prepare',
                    'sync_load', 'sync_push_force'}
 
 
@@ -618,6 +623,9 @@ def handle(cmd, payload):
 
     if cmd == 'lease_release':
         return lease.release()
+
+    if cmd == 'lease_close_prepare':
+        return lease.close_prepare()
 
     if cmd == 'lease_request_takeover':
         return lease.request_takeover()

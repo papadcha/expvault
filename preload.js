@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   maximize: ()                  => ipcRenderer.send('window-maximize'),
   close:    ()                  => ipcRenderer.send('window-close'),
   platform: process.platform,
-  onBackupProgress:    (cb) => ipcRenderer.on('backup-progress', (_, status) => cb(status)),
+  onBackupProgress:    (cb) => ipcRenderer.on('backup-progress', (_, status, message) => cb(status, message)),
   openRcloneTerminal: ()   => ipcRenderer.invoke('open-rclone-terminal'),
   onUpdateStatus:     (cb) => ipcRenderer.on('update-status', (_, info) => cb(info)),
   openExternal:       (url) => ipcRenderer.invoke('open-external', url),
