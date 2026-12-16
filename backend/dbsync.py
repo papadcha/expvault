@@ -59,10 +59,22 @@ def _save_local(version: int, stat: dict):
         json.dump({'version': int(version), **stat}, fh)
 
 
+def _is_blank() -> bool:
+    """True μόνο αν υπάρχουν όλοι οι GUARD_TABLES και είναι όλοι άδειοι."""
+    if not GUARD_TABLES:
+        return False
+    try:
+        return all(n == 0 for n in _counts(str(backup.DB_PATH)).values())
+    except Exception:
+        return False
+
+
 def is_dirty() -> bool:
     ls = _load_local()
     if not ls:
-        return True          # ποτέ δεν συγχρονίστηκε: οτιδήποτε υπάρχει τοπικά είναι «δικό μας»
+        # ποτέ δεν συγχρονίστηκε: οτιδήποτε υπάρχει τοπικά είναι «δικό μας» — εκτός από την ολόκενη βάση
+        # νέου υπολογιστή, που πρέπει να φορτώσει μόνη της του NAS αντί να βγει σύγκρουση.
+        return not _is_blank()
     cur = _db_stat()
     return cur['db_mtime_ns'] != ls.get('db_mtime_ns') or cur['db_size'] != ls.get('db_size')
 
