@@ -203,7 +203,7 @@ const ALLOWED_PYTHON_COMMANDS = new Set([
   'list_rclone_remotes', 'list_remotes_detail', 'delete_remote',
   'list_presence', 'get_presence_status', 'whoami',
   'lease_status', 'lease_acquire', 'lease_takeover', 'sync_load', 'sync_push_force',
-  'lease_request_takeover', 'lease_poll', 'lease_close_prepare',
+  'lease_request_takeover', 'lease_poll', 'lease_close_prepare', 'lease_handover_answer', 'lease_give_up', 'lease_hand_now',
 ]);
 
 function setupIPC() {
@@ -504,15 +504,19 @@ function createWindow() {
   // config τρέχει μετά και αποφασίζει αν χρειάζεται πραγματικό backup πριν το
   // πραγματικό mainWindow.close() (bypassed δεύτερη φορά μέσω _closeInProgress).
   let _closeInProgress = false;
+  let _closeStarted = false;
   mainWindow.on('close', (e) => {
     if (_closeInProgress) return;
     e.preventDefault();
+    if (_closeStarted) return;   // δεύτερο πάτημα του Χ όσο τρέχει το κλείσιμο: αγνοείται (αλλιώς διπλό backup)
+    _closeStarted = true;
 
     (async () => {
       // Σειρά κλεισίματος: ανέβασμα βάσης → backup → άφημα δικαιώματος → κλείσιμο.
       //  • αναγνώστης (δεν κρατά το δικαίωμα): κλείνει ΑΜΕΣΩΣ, χωρίς backup — δεν έχει αλλαγές να σώσει·
       //  • αποτυχία ανεβάσματος ή σύγκρουση: το δικαίωμα ΔΕΝ αφήνεται και η εφαρμογή το δείχνει πριν κλείσει.
       let prep = { role: 'single', upload: { ok: true } };
+      mainWindow.webContents.send('backup-progress', 'wait');
       try { prep = await callPython('lease_close_prepare'); } catch (err) {
         console.error('[Lease] close_prepare απέτυχε:', err.message);
       }
@@ -546,6 +550,7 @@ function createWindow() {
 
       // Άφημα του δικαιώματος καταχώρησης (μετά το backup), ώστε να μπορεί να πάρει άλλος αμέσως.
       if (prep.role !== 'viewer') {
+        mainWindow.webContents.send('backup-progress', 'wait');
         let releaseError = prep.upload?.ok === false ? (prep.upload.error || 'Η βάση δεν ανέβηκε στον NAS.') : null;
         if (!releaseError) {
           try {

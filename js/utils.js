@@ -72,7 +72,8 @@ export function closeConfirm() {
   document.getElementById('confirm-ok-btn').onclick = null;
 }
 
-export function showConfirm(msg, onOk) {
+export function showConfirm(msg, onOk, okLabel = 'Διαγραφή') {
+  document.getElementById('confirm-ok-btn').textContent = okLabel;
   document.getElementById('confirm-msg').textContent = msg;
   document.getElementById('confirm-modal').classList.add('open');
   setTimeout(() => document.getElementById('confirm-cancel-btn').focus(), 50);

@@ -5,8 +5,13 @@
 // τρέχουν στη main διεργασία κάθε ~90s (backend/lease.py, backend/dbsync.py).
 import { py, escapeHtml, showConfirm } from './utils.js';
 
+// Το κοινό παράθυρο γράφει «Διαγραφή» — εδώ καμία ενέργεια δεν είναι διαγραφή.
+const _confirm = (msg, onOk) => showConfirm(msg, onOk, 'Συνέχεια');
+
 let _last = null;
 let _seenDataVersion = null;
+let _seenRequest = null;
+let _refused = false;
 
 function _fmtWhen(iso) {
   const d = new Date(iso);
@@ -32,11 +37,38 @@ function _render(st) {
   const sy = (st && st.sync) || {};
   const ho = st && st.handover;
 
+  // Κάτοχος: αίτημα παράδοσης που περιμένει απάντηση.
+  const rq = st && st.handover_request;
+  if (rq) {
+    rows.push(_row(
+      `📨 <b>Ο ${escapeHtml(rq.from || 'άλλος χρήστης')} ζητά το δικαίωμα καταχώρησης.</b> Αν δεν απαντήσεις σε ${rq.remaining}″ θα παραδοθεί αυτόματα.`,
+      `<button class="btn btn-sm btn-outline" onclick="leaseAnswer(true)">Παράδοση</button> ` +
+      `<button class="btn btn-sm btn-outline" onclick="leaseAnswer(false)">Όχι τώρα</button>`));
+    if (rq.id !== _seenRequest) {
+      _seenRequest = rq.id;
+      window._showToast?.('📨 Ο ' + (rq.from || 'άλλος χρήστης') + ' ζητά το δικαίωμα καταχώρησης — δες το μήνυμα πάνω', 'warn');
+    }
+  }
+
+  // Κάτοχος: υπενθύμιση μετά από «Όχι τώρα», αλλιώς κουμπί για να αφήσει το δικαίωμα.
+  if (st && st.mode === 'mine' && st.can_write && !rq) {
+    if (st.declined) {
+      rows.push(_row(`✋ <b>Ο ${escapeHtml(st.declined.from || 'άλλος χρήστης')} περιμένει το δικαίωμα</b> (απάντησες «Όχι τώρα»).`,
+        `<button class="btn btn-sm btn-outline" onclick="leaseHandNow()">Παράδοση τώρα</button>`));
+    } else {
+      rows.push(_row('✏️ Έχεις το δικαίωμα καταχώρησης.',
+        `<button class="btn btn-sm btn-outline" onclick="leaseGiveUp()">Άφησε το δικαίωμα</button>`));
+    }
+  }
+  // Αναλαμβάνων: μας παραδόθηκε αργότερα, μετά από «Όχι τώρα».
+  if (_refused && ho && ho.status === 'done' && st.can_write) window._showToast?.('✅ Ο ' + (ho.holder || 'κάτοχος') + ' σου παρέδωσε το δικαίωμα καταχώρησης', 'success');
+  _refused = !!ho && ho.status === 'refused';
+
   // 'disabled' = δεν έχει οριστεί προορισμός (ένας υπολογιστής)· τότε δεν εμφανίζεται τίποτα.
   if (st && st.mode !== 'disabled') {
     if (ho && ho.status === 'waiting') {
       rows.push(_row(`⏳ <b>Αίτημα παράδοσης</b> στον ${escapeHtml(ho.holder || 'κάτοχο')} — αναμονή (${ho.elapsed}/${ho.timeout}″)…`));
-    } else if (!st.can_write && !st.sync_block) {
+    } else if (!st.can_write && !st.sync_block && !st.pull_block) {
       if (st.mode === 'other') {
         const gave = st.handover_in ? ' (το παρέδωσες εσύ — η βάση ανέβηκε στον NAS)' : '';
         const stale = st.holder_stale_seconds ? `<div style="font-size:12px;opacity:.85;margin-top:2px;">⚠️ Δεν έχει δώσει σημείο ζωής εδώ και ${Math.round(st.holder_stale_seconds / 60)} λεπτά — ίσως είναι κλειστός ή χωρίς δίκτυο. Με την «Ανάληψη» θα ζητηθεί παράδοση και, αν δεν απαντήσει, θα γίνει αναγκαστική ανάληψη.</div>` : '';
@@ -63,6 +95,12 @@ function _render(st) {
       rows.push(_row(
         `🔄 <b>Βρέθηκε νεότερη βάση στον NAS</b>${by}${when}. Η τοπική βάση έχει αλλαγές που δεν έχουν ανέβει· ` +
         `με τη φόρτωση η τοπική αποθηκεύεται χωριστά (<code>expvault_presync_…db</code>) και <b>δεν συγχωνεύεται</b>.`,
+        `<button class="btn btn-sm btn-outline" onclick="syncLoad()">Φόρτωση νεότερης</button>`));
+    } else if (st.pull_block) {
+      // Έχουμε το δικαίωμα αλλά η νεότερη βάση του NAS δεν φορτώθηκε — δεν επιτρέπεται εγγραφή στην παλιά.
+      rows.push(_row(
+        `🔄 <b>Δεν φορτώθηκε η νεότερη βάση του NAS — μόνο προβολή μέχρι να φορτωθεί.</b> Δεν έχεις τοπικές αλλαγές που θα χαθούν.` +
+        `<div style="font-size:12px;opacity:.85;margin-top:2px;">${escapeHtml(sy.pull_error || '')}</div>`,
         `<button class="btn btn-sm btn-outline" onclick="syncLoad()">Φόρτωση νεότερης</button>`));
     } else if (st.can_write && sy.guard_error) {
       rows.push(_row(
@@ -96,14 +134,19 @@ let _pollTimer = null;
 // Μετά το αίτημα παράδοσης: poll ανά 2″ μέχρι να ολοκληρωθεί (done) ή να λήξει το timeout (forced).
 function _waitHandover() {
   if (_pollTimer) clearInterval(_pollTimer);
+  let busy = false;                       // αργός NAS/cloud: μην τρέχουν δύο polls μαζί (αλλιώς πολλαπλά μηνύματα)
   _pollTimer = setInterval(async () => {
+    if (busy) return;
+    busy = true;
     try {
       const st = await py('lease_poll');
       _render(st);
       const h = st.handover;
       if (!h || h.status === 'waiting') return;
       clearInterval(_pollTimer); _pollTimer = null;
-      if (st.can_write) {
+      if (h.status === 'refused') {
+        window._showToast?.('✋ Ο ' + (h.holder || 'κάτοχος') + ' απάντησε «Όχι τώρα» — το δικαίωμα μένει σε αυτόν', 'warn');
+      } else if (st.can_write) {
         window._showToast?.(h.status === 'forced'
           ? '⚠️ Ο κάτοχος δεν απάντησε σε ' + h.timeout + '″ — ανέλαβες το δικαίωμα (η προηγούμενη βάση κρατήθηκε χωριστά)'
           : '✅ Ο ' + (h.holder || 'κάτοχος') + ' παρέδωσε το δικαίωμα καταχώρησης', h.status === 'forced' ? 'warn' : 'success');
@@ -111,13 +154,14 @@ function _waitHandover() {
         window._showToast?.('⚠️ Η παράδοση ολοκληρώθηκε αλλά η βάση χρειάζεται φόρτωση (δες το banner)', 'warn');
       }
     } catch (e) { clearInterval(_pollTimer); _pollTimer = null; window._showToast?.('⚠️ ' + e.message, 'error'); }
+    finally { busy = false; }
   }, 2000);
 }
 
 export function leaseTakeover() {
   const who = _last?.holder || 'ο άλλος χρήστης';
-  showConfirm(
-    `Θα ζητηθεί από τον ${who} να παραδώσει το δικαίωμα καταχώρησης: η εφαρμογή του θα ανεβάσει τη βάση και θα περάσει σε «μόνο προβολή». Αν δεν απαντήσει σε 20″ (π.χ. είναι κλειστός ή χωρίς δίκτυο), το δικαίωμα θα αναληφθεί αναγκαστικά και ό,τι δεν έχει ανέβει από τον υπολογιστή του δεν θα περιλαμβάνεται στη δική σου βάση. Να ζητηθεί παράδοση;`,
+  _confirm(
+    `Θα ζητηθεί από τον ${who} να παραδώσει το δικαίωμα καταχώρησης: η εφαρμογή του θα ανεβάσει τη βάση και θα περάσει σε «μόνο προβολή». Ο ίδιος μπορεί να απαντήσει «Όχι τώρα». Αν δεν απαντήσει καθόλου, η παράδοση γίνεται αυτόματα· αν σε 75″ δεν υπάρξει καμία ανταπόκριση (π.χ. είναι κλειστός ή χωρίς δίκτυο), το δικαίωμα θα αναληφθεί αναγκαστικά και ό,τι δεν έχει ανέβει από τον υπολογιστή του δεν θα περιλαμβάνεται στη δική σου βάση. Να ζητηθεί παράδοση;`,
     async () => {
       try {
         const st = await py('lease_request_takeover');
@@ -129,7 +173,7 @@ export function leaseTakeover() {
 }
 
 export function syncLoad() {
-  showConfirm(
+  _confirm(
     'Θα φορτωθεί η νεότερη βάση από τον NAS. Η τοπική βάση, με τις αλλαγές που δεν έχουν ανέβει, θα αποθηκευτεί χωριστά στο φάκελο δεδομένων (expvault_presync_…db) και δεν θα συγχωνευθεί. Να γίνει φόρτωση;',
     async () => {
       try {
@@ -141,7 +185,7 @@ export function syncLoad() {
           window._reloadCurrentPage?.();
         } else if (r.guard) {
           // Η προστασία (dbsync._guard) κράτησε τη φόρτωση — ρητή επιβεβαίωση για να προχωρήσει.
-          showConfirm(
+          _confirm(
             `${r.error} — Να φορτωθεί παρ' όλα αυτά; (η τοπική βάση αποθηκεύεται χωριστά)`,
             async () => {
               try {
@@ -160,7 +204,7 @@ export function syncLoad() {
 }
 
 export function syncPushForce() {
-  showConfirm(
+  _confirm(
     `Η προστασία κράτησε το ανέβασμα της βάσης (φαίνεται κενή ή πολύ μικρότερη από αυτή στον NAS). Αν ο καθαρισμός ήταν σκόπιμος, το ανέβασμα θα αντικαταστήσει τη βάση του NAS. Να ανέβει παρ' όλα αυτά;`,
     async () => {
       try {
@@ -170,4 +214,32 @@ export function syncPushForce() {
         window._showToast?.(r.ok ? '✅ Η βάση ανέβηκε στον NAS' : '⚠️ Το ανέβασμα απέτυχε: ' + (r.error || ''), r.ok ? 'success' : 'error');
       } catch (e) { window._showToast?.('⚠️ ' + e.message, 'error'); }
     });
+}
+
+export async function leaseAnswer(accept) {
+  try {
+    const st = await py('lease_handover_answer', { accept });
+    _render(st);
+    if (accept && !st.can_write) window._showToast?.('✅ Παρέδωσες το δικαίωμα καταχώρησης', 'success');
+    else if (accept) window._showToast?.('⚠️ Η παράδοση δεν έγινε: ' + (st.error || ''), 'warn');
+  } catch (e) { window._showToast?.('⚠️ ' + e.message, 'error'); }
+}
+
+async function _leaveLease(cmd, done) {
+  try {
+    const st = await py(cmd);
+    _render(st);
+    if (st.release_error) window._showToast?.('⚠️ ' + st.release_error, 'error');
+    else window._showToast?.(done, 'success');
+  } catch (e) { window._showToast?.('⚠️ ' + e.message, 'error'); }
+}
+
+export function leaseHandNow() {
+  return _leaveLease('lease_hand_now', '✅ Παρέδωσες το δικαίωμα καταχώρησης');
+}
+
+export function leaseGiveUp() {
+  _confirm(
+    'Θα ανέβει η βάση στον NAS και θα αφήσεις το δικαίωμα καταχώρησης. Θα περάσεις σε «μόνο προβολή» χωρίς να κλείσει το πρόγραμμα. Να αφεθεί;',
+    () => _leaveLease('lease_give_up', '✅ Άφησες το δικαίωμα καταχώρησης'));
 }

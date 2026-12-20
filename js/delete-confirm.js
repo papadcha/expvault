@@ -20,6 +20,7 @@ export function confirmDelete(type, id) {
   // closeConfirm() (κοινό με το showConfirm() flow αλλού) μηδενίζει το onclick
   // κάθε φορά που κλείνει το modal — πρέπει να το ξαναδένουμε σε κάθε άνοιγμα,
   // αλλιώς μετά την πρώτη χρήση (επιτυχή ή με Ακύρωση) το κουμπί "Διαγραφή" πάει στο κενό.
+  document.getElementById('confirm-ok-btn').textContent = 'Διαγραφή';   // το κοινό παράθυρο ίσως είχε άλλη ετικέτα
   document.getElementById('confirm-ok-btn').onclick = async () => {
     const cmds = {kinisi:'delete_kinisi', yliko:'delete_yliko', prom:'delete_promitheftis', adeia:'delete_adeia'};
     try {

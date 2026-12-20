@@ -233,7 +233,11 @@ if (window.api?.onBackupProgress) {
   const icon = document.getElementById('bk-progress-icon');
   const msg  = document.getElementById('bk-progress-msg');
   window.api.onBackupProgress((status, message) => {
-    if (status === 'start') {
+    if (status === 'wait') {
+      bar.style.display = 'flex';
+      icon.textContent = '⏳';
+      msg.textContent = 'Κλείσιμο εφαρμογής — ανέβασμα βάσης, παρακαλώ περιμένετε…';
+    } else if (status === 'start') {
       bar.style.display = 'flex';
       icon.textContent = '💾';
       msg.textContent = 'Γίνεται backup... παρακαλώ περιμένετε.';

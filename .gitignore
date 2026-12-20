@@ -10,3 +10,6 @@ backend/backup_config.json
 backend/sync_state.json
 .claude/skills/run-expvault/shots/
 github-token.json
+
+# διαγνωστική καταγραφή δικαιώματος
+lease_log*.txt
