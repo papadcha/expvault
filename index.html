@@ -812,6 +812,11 @@
         <!-- Τύπος εγγράφου -->
         <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
           <div class="tpl-field-group" style="margin-bottom:10px;">Τύπος Εγγράφου</div>
+          <div class="tpl-cap-row" style="margin-bottom:10px;">
+            <label style="font-size:13px;">Αναγνωριστική φράση</label>
+            <input type="text" id="tpl-match-keyword" style="min-width:280px;" placeholder="π.χ. Δελτίο Αποστολής Σε Προμηθευτή">
+            <span style="font-size:11px;color:var(--muted);">προαιρετικό · το πρότυπο εφαρμόζεται μόνο αν υπάρχει στο κείμενο (πολλές φράσεις με ;)</span>
+          </div>
           <div class="tpl-cap-row">
             <button class="btn btn-outline btn-sm tpl-capture-btn" onclick="tplCapture('tipos_keyword')">📌 Keyword ΕΠΙΣΤΡΟΦΗ</button>
             <span class="tpl-cap-badge" id="tpl-cap-tipos_keyword"></span>

@@ -44,12 +44,13 @@ def ensure_table():
                 ekdousa_archi_pattern TEXT,
                 promitheftis_pattern  TEXT,
                 tipos_keyword        TEXT,
+                match_keyword        TEXT,
                 created_at           TEXT DEFAULT (datetime('now'))
             )
         ''')
         # Migration: προσθήκη νέων στηλών αν δεν υπάρχουν (backwards compat)
         existing = {r[1] for r in conn.execute("PRAGMA table_info(pdf_templates)").fetchall()}
-        for col in ('adeia_pattern', 'ekdousa_archi_pattern', 'promitheftis_pattern', 'tipos_keyword'):
+        for col in ('adeia_pattern', 'ekdousa_archi_pattern', 'promitheftis_pattern', 'tipos_keyword', 'match_keyword'):
             if col not in existing:
                 conn.execute(f'ALTER TABLE pdf_templates ADD COLUMN {col} TEXT')
 
@@ -169,16 +170,18 @@ def build_header_pattern(line, value_range, context_chars=25, next_line=None):
 def save_template(name, item_pattern, parstatiko_pattern=None,
                   imerominia_pattern=None, adeia_pattern=None,
                   ekdousa_archi_pattern=None, promitheftis_pattern=None,
-                  tipos_keyword=None):
+                  tipos_keyword=None, match_keyword=None):
     ensure_table()
     with get_db() as conn:
         cur = conn.execute(
             '''INSERT INTO pdf_templates
                (name, item_pattern, parstatiko_pattern, imerominia_pattern,
-                adeia_pattern, ekdousa_archi_pattern, promitheftis_pattern, tipos_keyword)
-               VALUES (?,?,?,?,?,?,?,?)''',
+                adeia_pattern, ekdousa_archi_pattern, promitheftis_pattern, tipos_keyword,
+                match_keyword)
+               VALUES (?,?,?,?,?,?,?,?,?)''',
             (name, item_pattern, parstatiko_pattern, imerominia_pattern,
-             adeia_pattern, ekdousa_archi_pattern, promitheftis_pattern, tipos_keyword)
+             adeia_pattern, ekdousa_archi_pattern, promitheftis_pattern, tipos_keyword,
+             (match_keyword or '').strip() or None)
         )
         return cur.lastrowid
 
@@ -199,6 +202,7 @@ def delete_template(template_id):
 EXPORT_FIELDS = [
     'name', 'item_pattern', 'parstatiko_pattern', 'imerominia_pattern',
     'adeia_pattern', 'ekdousa_archi_pattern', 'promitheftis_pattern', 'tipos_keyword',
+    'match_keyword',
 ]
 
 
@@ -231,12 +235,13 @@ def import_from_file(path):
             conn.execute(
                 '''INSERT INTO pdf_templates
                    (name, item_pattern, parstatiko_pattern, imerominia_pattern,
-                    adeia_pattern, ekdousa_archi_pattern, promitheftis_pattern, tipos_keyword)
-                   VALUES (?,?,?,?,?,?,?,?)''',
+                    adeia_pattern, ekdousa_archi_pattern, promitheftis_pattern, tipos_keyword,
+                    match_keyword)
+                   VALUES (?,?,?,?,?,?,?,?,?)''',
                 (name, t.get('item_pattern'), t.get('parstatiko_pattern'),
                  t.get('imerominia_pattern'), t.get('adeia_pattern'),
                  t.get('ekdousa_archi_pattern'), t.get('promitheftis_pattern'),
-                 t.get('tipos_keyword'))
+                 t.get('tipos_keyword'), (t.get('match_keyword') or '').strip() or None)
             )
             existing_names.add(name)
             imported += 1
@@ -296,7 +301,7 @@ def _normalize_date(d):
 def preview_pattern(raw_text, item_pattern, parstatiko_pattern=None,
                     imerominia_pattern=None, adeia_pattern=None,
                     ekdousa_archi_pattern=None, promitheftis_pattern=None,
-                    tipos_keyword=None):
+                    tipos_keyword=None, match_keyword=None):
     """Δοκιμάζει patterns πριν αποθήκευση — για προεπισκόπηση."""
     imerominia_raw = _apply_header_pattern(imerominia_pattern, raw_text)
     tipos = 'ΕΙΣΑΓΩΓΗ'
@@ -314,9 +319,29 @@ def preview_pattern(raw_text, item_pattern, parstatiko_pattern=None,
     }
 
 
+def _match_phrases(match_keyword):
+    """Αναγνωριστικές φράσεις προτύπου, χωρισμένες με ';' (όλες πρέπει να υπάρχουν)."""
+    return [p.strip() for p in (match_keyword or '').split(';') if p.strip()]
+
+
+def _templates_in_match_order(raw_text):
+    """Πρότυπα με αναγνωριστική φράση που υπάρχει στο κείμενο (πρώτα τα πιο ειδικά),
+    μετά τα πρότυπα χωρίς φράση (όπως πριν). Όσα έχουν φράση που ΔΕΝ υπάρχουν παραλείπονται."""
+    low = raw_text.lower()
+    matched, generic = [], []
+    for tpl in list_templates():
+        phrases = _match_phrases(tpl.get('match_keyword'))
+        if not phrases:
+            generic.append(tpl)
+        elif all(p.lower() in low for p in phrases):
+            matched.append((sum(len(p) for p in phrases), tpl))
+    matched.sort(key=lambda x: -x[0])
+    return [t for _, t in matched] + generic
+
+
 def try_parse_with_templates(raw_text):
     """Δοκιμάζει όλα τα αποθηκευμένα πρότυπα· επιστρέφει το πρώτο που βρίσκει υλικά."""
-    for tpl in list_templates():
+    for tpl in _templates_in_match_order(raw_text):
         grammes = _apply_item_pattern(tpl['item_pattern'], raw_text)
         if grammes:
             tipos = 'ΕΙΣΑΓΩΓΗ'
