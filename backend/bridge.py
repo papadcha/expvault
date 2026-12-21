@@ -361,6 +361,7 @@ def handle(cmd, payload):
             payload.get('ekdousa_archi_pattern'),
             payload.get('promitheftis_pattern'),
             payload.get('tipos_keyword'),
+            payload.get('match_keyword'),
         )
         return {'ok': True, 'id': tid}
 
@@ -422,6 +423,7 @@ def handle(cmd, payload):
                 patterns[pat_key] = None
 
         patterns['tipos_keyword'] = payload.get('tipos_keyword') or None
+        patterns['match_keyword'] = (payload.get('match_keyword') or '').strip() or None
 
         preview = {}
         if patterns.get('item_pattern') and payload.get('raw_text'):

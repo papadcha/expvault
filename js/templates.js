@@ -16,6 +16,8 @@ export function tplReset() {
     const el = document.getElementById('tpl-cap-' + f);
     if (el) el.innerHTML = '';
   });
+  const mk = document.getElementById('tpl-match-keyword');
+  if (mk) mk.value = '';
   document.getElementById('tpl-preview-section').style.display = 'none';
 }
 
@@ -104,6 +106,7 @@ export async function tplPreview(evt) {
       }
     }
     if (_tplSels.tipos_keyword) payload.tipos_keyword = _tplSels.tipos_keyword.preview;
+    payload.match_keyword = document.getElementById('tpl-match-keyword').value.trim();
 
     const res = await py('build_and_preview_pdf_template', payload);
     _tplBuiltPatterns = res.patterns;
@@ -190,6 +193,7 @@ export async function loadTplList() {
         t.adeia_pattern        ? 'Άδεια'  : null,
         t.ekdousa_archi_pattern? 'Εκδ.Αρχή': null,
         t.promitheftis_pattern ? 'Προμ.'  : null,
+        t.match_keyword        ? `Αναγν.: "${escapeHtml(t.match_keyword)}"` : null,
         t.tipos_keyword        ? `ΕΠΙΣΤ.: "${escapeHtml(t.tipos_keyword)}"` : null,
       ].filter(Boolean).join(' · ');
       return `
