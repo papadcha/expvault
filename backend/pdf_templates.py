@@ -248,6 +248,53 @@ def import_from_file(path):
     return {'imported': imported, 'skipped': skipped}
 
 
+# ── Προεγκατεστημένα πρότυπα ────────────────────────────────────────────────
+# Παραστατικά της Nitrochem (έκδοση EpsilonNet) που ο ενσωματωμένος parser δεν διαβάζει:
+# δελτίο αποστολής (αγορά) και δελτίο επιστροφής προς προμηθευτή (τα τιμολόγια τα διαβάζει ο ενσωματωμένος parser).
+# Είναι ενσωματωμένα στον κώδικα (δεν γράφονται στη βάση, άρα δεν αλλάζουν τη βάση ούτε το backup/συγχρονισμό
+# και δουλεύουν σε κάθε υπολογιστή). Πρότυπο του χρήστη με το ίδιο όνομα έχει προτεραιότητα.
+# Ονόματα/εκδούσα αρχή δεν είναι «κολλημένα» στα pattern: διαβάζονται από το ίδιο το έγγραφο.
+_UNITS = 'Κιλά|Κιλ|Τεμάχια|Τεμ|Μέτρα|Μετρ'
+DEFAULT_TEMPLATES = [
+    {
+        'name': 'nitrochem δελτιο αποστολής',
+        'item_pattern': r'\d+\s+(?P<onoma>.+?)\s+(?P<monada>(?:Κιλ|Κιλά|Τεμ|Τεμάχια|Μετρ|Μέτρα))\s+(?P<posotita>[\d\.,]+)',
+        'parstatiko_pattern': r'Δελτίο\ Αποστολής\ (\S+)',
+        # ημερομηνία διακίνησης: η ημερομηνία πριν από την ψηφιακή υπογραφή (40 hex)
+        'imerominia_pattern': r'(\d{1,2}/\d{1,2}/\d{4})\n[0-9A-Fa-f]{40}\n',
+        'adeia_pattern': r'(\d+)\n(?=Δ\.Α\.)',
+        'ekdousa_archi_pattern': r'(Δ\.Α\.\s+\S+)',
+        'promitheftis_pattern': r'ΕΚΡΗΚΤΙΚΑ\ ΠΡΟΙΟΝΤΑ(\S+(?:\s+\S+){1})',
+        'tipos_keyword': None,
+        'match_keyword': 'Δελτίο Αποστολής',
+    },
+    {
+        'name': 'nitrochem δελτιο επιστροφής',
+        'item_pattern': r'^\d+\s+[\d\.,]+\s+[\d\.,]+\s+\d+(?P<monada>' + _UNITS + r')\s+(?P<posotita>[\d\.,]+)\s+[\d\.,]+(?P<onoma>.+?)\d+$',
+        'parstatiko_pattern': r'(00ΟΔΕ\d+)',
+        'imerominia_pattern': r'(\d{1,2}/\d{1,2}/\d{4})\d{1,2}:\d{2}',
+        'adeia_pattern': None,
+        'ekdousa_archi_pattern': None,
+        'promitheftis_pattern': r'(NITROCHEM ΠΑΡΑΓΩΓΗ ΚΑΙ ΕΜΠΟΡΙΑ ΧΗΜΙΚΩΝ ΚΑΙ ΕΚΡΗΚΤΙΚΩΝ ΠΡΟΙΟΝΤΩΝ)',
+        'tipos_keyword': 'Επιστροφή',
+        'match_keyword': 'Δελτίο Αποστολής Σε Προμηθευτή; Επιστροφή',
+    },
+]
+
+
+def builtin_templates():
+    """Τα ενσωματωμένα πρότυπα (μόνο για ανάγνωση, δεν γράφονται στη βάση): όσα δεν έχει υπερκαλύψει
+    πρότυπο του χρήστη με το ίδιο όνομα."""
+    with get_db() as conn:
+        names = {r[0] for r in conn.execute('SELECT name FROM pdf_templates').fetchall()}
+    return [dict(t, id=None, builtin=True, created_at='') for t in DEFAULT_TEMPLATES if t['name'] not in names]
+
+
+def list_templates_with_builtins():
+    ensure_table()
+    return list_templates() + builtin_templates()
+
+
 def _apply_item_pattern(pattern, raw_text):
     grammes = []
     try:
@@ -329,7 +376,7 @@ def _templates_in_match_order(raw_text):
     μετά τα πρότυπα χωρίς φράση (όπως πριν). Όσα έχουν φράση που ΔΕΝ υπάρχουν παραλείπονται."""
     low = raw_text.lower()
     matched, generic = [], []
-    for tpl in list_templates():
+    for tpl in list_templates_with_builtins():
         phrases = _match_phrases(tpl.get('match_keyword'))
         if not phrases:
             generic.append(tpl)

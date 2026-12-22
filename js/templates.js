@@ -200,9 +200,10 @@ export async function loadTplList() {
         <tr>
           <td style="font-weight:500;">${escapeHtml(t.name)}</td>
           <td style="font-size:12px;color:var(--muted);">${fields || '—'}</td>
-          <td class="mono" style="font-size:11px;color:var(--muted);">${(t.created_at||'').slice(0,16)}</td>
-          <td style="text-align:right;">
-            <button class="btn btn-danger btn-sm" data-tpl-id="${t.id}" data-tpl-name="${escapeHtml(t.name)}">🗑</button>
+          <td class="mono" style="font-size:11px;color:var(--muted);">${(t.created_at||'').slice(0,16) || '—'}</td>
+          <td style="text-align:right;">${t.builtin
+            ? '<span style="font-size:11px;color:var(--muted);">ενσωματωμένο</span>'
+            : `<button class="btn btn-danger btn-sm" data-tpl-id="${t.id}" data-tpl-name="${escapeHtml(t.name)}">🗑</button>`}
           </td>
         </tr>`;
     }).join('');

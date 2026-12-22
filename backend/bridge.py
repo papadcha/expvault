@@ -331,7 +331,7 @@ def handle(cmd, payload):
 
     if cmd == 'list_pdf_templates':
         import pdf_templates
-        return {'ok': True, 'templates': pdf_templates.list_templates()}
+        return {'ok': True, 'templates': pdf_templates.list_templates_with_builtins()}
 
     if cmd == 'delete_pdf_template':
         import pdf_templates
