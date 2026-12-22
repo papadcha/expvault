@@ -7,7 +7,7 @@
 
 ## Download
 
-**[⬇ ExpVault+ 2.0.8](https://github.com/papadcha/expvault/releases/download/expvaultplus-v2.0.8/expvaultplus-setup-2.0.8.exe)** — Windows 10/11 x64, δοκιμαστικό (pre-release) · [Τι νέο στην 2.0.8](https://github.com/papadcha/expvault/releases/tag/expvaultplus-v2.0.8)
+**[⬇ ExpVault+ 2.0.9](https://github.com/papadcha/expvault/releases/download/expvaultplus-v2.0.9/expvaultplus-setup-2.0.9.exe)** — Windows 10/11 x64, δοκιμαστικό (pre-release) · [Τι νέο στην 2.0.9](https://github.com/papadcha/expvault/releases/tag/expvaultplus-v2.0.9)
 
 > Δεν απαιτείται Python. Αν εμφανιστεί Windows SmartScreen, πάτα **Περισσότερες πληροφορίες → Εκτέλεση παρόλα αυτά**.
 
