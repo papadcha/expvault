@@ -589,9 +589,9 @@ function pickActiveAdeia(adeies) {
     return da !== db ? db.localeCompare(da) : b.id - a.id;
   });
   // Σε ισχύ = δεν έχει παύσει (πρώτη από λήξη/ενημέρωση αρχής = telos_isxyos)· αλλιώς η πιο πρόσφατη
-  // Μετράει όποια έχει ημερομηνία παύσης που δεν πέρασε, ή η πιο πρόσφατη χωρίς ημερομηνία
-  const live = sorted.filter((a, i) => { const d = daysUntilDate(a.telos_isxyos); return d === null ? i === 0 : d >= 0; });
-  return live[0] || sorted[0];
+  // Πρώτα η πιο πρόσφατη έγκυρη (ημερομηνία παύσης που δεν πέρασε)· αλλιώς η πιο πρόσφατη με ημερομηνία (ληγμένη)· αλλιώς η πιο πρόσφατη
+  const dated = sorted.filter(a => a.telos_isxyos);
+  return dated.find(a => daysUntilDate(a.telos_isxyos) >= 0) || dated[0] || sorted[0];
 }
 
 function daysUntilDate(dateStr) {
