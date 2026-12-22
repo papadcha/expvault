@@ -325,6 +325,9 @@ def init_db():
                 conn.execute("ALTER TABLE adeies ADD COLUMN imerominia_ekdosis TEXT")
             if cols and 'imerominia_lixis' not in cols:
                 conn.execute("ALTER TABLE adeies ADD COLUMN imerominia_lixis TEXT")
+            # v3: ημερομηνία ενημέρωσης της αρχής — η άδεια παύει να ισχύει με την πρώτη από (λήξη, ενημέρωση)
+            if cols and 'imerominia_enimerosis' not in cols:
+                conn.execute("ALTER TABLE adeies ADD COLUMN imerominia_enimerosis TEXT")
             # v3: όνομα αρχείου του τοπικού αντιγράφου (σκαν) της άδειας — βλ. backend/adeia_files.py
             if cols and 'adeia_arxeio' not in cols:
                 conn.execute("ALTER TABLE adeies ADD COLUMN adeia_arxeio TEXT")
@@ -415,10 +418,11 @@ def close_period(tipos, adeia_id, apo, eos, mideniko=False, simeiosi=None):
         raise ValueError("Το κλείσιμο άδειας απαιτεί άδεια.")
     with get_db() as conn:
         if tipos == 'ADEIA':
-            a = conn.execute("SELECT imerominia_lixis FROM adeies WHERE id=?", (adeia_id,)).fetchone()
+            a = conn.execute("SELECT imerominia_lixis, imerominia_enimerosis FROM adeies WHERE id=?", (adeia_id,)).fetchone()
             if not a:
                 raise ValueError("Η άδεια δεν βρέθηκε.")
-            if mideniko and not (a[0] and a[0] < date.today().isoformat()):
+            telos = telos_isxyos(a[0], a[1])
+            if mideniko and not (telos and telos < date.today().isoformat()):
                 raise ValueError("Μηδενισμός επιτρέπεται μόνο σε άδεια που έχει λήξει.")
         # Επικάλυψη με ενεργό κλείσιμο του ίδιου πεδίου εφαρμογής
         ov = conn.execute("""
@@ -549,24 +553,37 @@ def delete_promitheftis(id):
 
 # ─── ΑΔΕΙΕΣ ──────────────────────────────────────────────────────────────────
 
+def telos_isxyos(lixis, enimerosis):
+    """Τελευταία ημέρα ισχύος άδειας = η ΠΡΩΤΗ από την ημερομηνία λήξης και την ημερομηνία ενημέρωσης της αρχής
+    (ISO YYYY-MM-DD). None αν δεν υπάρχει καμία."""
+    ds = [d for d in (lixis, enimerosis) if d]
+    return min(ds) if ds else None
+
 def get_all_adeies():
     with get_db() as conn:
-        return [dict(r) for r in conn.execute("SELECT a.*, (SELECT COUNT(*) FROM adeia_ylika ay WHERE ay.adeia_id = a.id) AS plithos_posotiton FROM adeies a ORDER BY a.arithmos_adeias").fetchall()]
+        rows = [dict(r) for r in conn.execute("SELECT a.*, (SELECT COUNT(*) FROM adeia_ylika ay WHERE ay.adeia_id = a.id) AS plithos_posotiton FROM adeies a ORDER BY a.arithmos_adeias").fetchall()]
+    for r in rows:
+        r['telos_isxyos'] = telos_isxyos(r.get('imerominia_lixis'), r.get('imerominia_enimerosis'))
+    return rows
 
-def add_adeia(arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdosis=None, imerominia_lixis=None):
+def add_adeia(arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdosis=None, imerominia_lixis=None,
+              imerominia_enimerosis=None):
     with get_db() as conn:
         cur = conn.execute(
-            "INSERT INTO adeies(arithmos_adeias,perigrafi,syntomografia_ekdousas,imerominia_ekdosis,imerominia_lixis) VALUES(?,?,?,?,?)",
-            (arithmos, perigrafi or None, syntomografia_ekdousas, imerominia_ekdosis or None, imerominia_lixis or None)
+            "INSERT INTO adeies(arithmos_adeias,perigrafi,syntomografia_ekdousas,imerominia_ekdosis,imerominia_lixis,imerominia_enimerosis) VALUES(?,?,?,?,?,?)",
+            (arithmos, perigrafi or None, syntomografia_ekdousas, imerominia_ekdosis or None, imerominia_lixis or None,
+             imerominia_enimerosis or None)
         )
         return cur.lastrowid
 
-def update_adeia(id, arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdosis=None, imerominia_lixis=None):
+def update_adeia(id, arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdosis=None, imerominia_lixis=None,
+                 imerominia_enimerosis=None):
     with get_db() as conn:
         _assert_adeia_unlocked(conn, id)
         conn.execute(
-            "UPDATE adeies SET arithmos_adeias=?,perigrafi=?,syntomografia_ekdousas=?,imerominia_ekdosis=?,imerominia_lixis=? WHERE id=?",
-            (arithmos, perigrafi or None, syntomografia_ekdousas, imerominia_ekdosis or None, imerominia_lixis or None, id)
+            "UPDATE adeies SET arithmos_adeias=?,perigrafi=?,syntomografia_ekdousas=?,imerominia_ekdosis=?,imerominia_lixis=?,imerominia_enimerosis=? WHERE id=?",
+            (arithmos, perigrafi or None, syntomografia_ekdousas, imerominia_ekdosis or None, imerominia_lixis or None,
+             imerominia_enimerosis or None, id)
         )
 
 # ─── ΥΠΟΛΟΙΠΑ ΑΔΕΙΩΝ: κοινά SQL κομμάτια (v3 — κλείσιμο περιόδων) ───────────────

@@ -133,13 +133,15 @@ def handle(cmd, payload):
     if cmd == 'add_adeia':
         new_id = database.add_adeia(payload['arithmos_adeias'], payload.get('perigrafi'),
                                     payload.get('syntomografia_ekdousas'),
-                                    payload.get('imerominia_ekdosis'), payload.get('imerominia_lixis'))
+                                    payload.get('imerominia_ekdosis'), payload.get('imerominia_lixis'),
+                                    payload.get('imerominia_enimerosis'))
         return {'ok': True, 'id': new_id}
 
     if cmd == 'update_adeia':
         database.update_adeia(payload['id'], payload['arithmos_adeias'], payload.get('perigrafi'),
                               payload.get('syntomografia_ekdousas'),
-                              payload.get('imerominia_ekdosis'), payload.get('imerominia_lixis'))
+                              payload.get('imerominia_ekdosis'), payload.get('imerominia_lixis'),
+                              payload.get('imerominia_enimerosis'))
         return {'ok': True}
 
     if cmd == 'get_adeia_ylika':

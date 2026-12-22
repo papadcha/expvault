@@ -695,6 +695,11 @@
           <div><label>Ημ. Έκδοσης</label><input type="date" id="adeia-ekdosi"></div>
           <div><label>Ημ. Λήξης</label><input type="date" id="adeia-lixis"></div>
         </div>
+        <div class="form-row cols-2">
+          <div><label>Ημ. Ενημέρωσης Αρχής</label><input type="date" id="adeia-enimerosi"
+            title="Όταν ενημερωθεί η αρχή, η άδεια παύει να ισχύει — ακόμα κι αν η ημερομηνία λήξης είναι μεταγενέστερη"></div>
+          <div style="align-self:end;font-size:11px;color:var(--muted);">Η άδεια ισχύει μέχρι την <strong>πρώτη</strong> από τις δύο ημερομηνίες (λήξη / ενημέρωση αρχής).</div>
+        </div>
         <div class="form-actions">
           <button class="btn btn-success" onclick="saveAdeia()">💾 Αποθήκευση</button>
           <button class="btn btn-outline" onclick="clearAdeiaForm()" title="Καθαρισμός φόρμας — επιστροφή σε νέα άδεια (δεν αποθηκεύει τίποτα)">✖ Καθαρισμός</button>

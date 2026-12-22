@@ -46,12 +46,12 @@ function renderDashAlerts(adeies, ypoloipa, kleisimata) {
   if (!el) return;
   const today = new Date().toISOString().slice(0, 10);
   const closed = new Set(kleisimata.filter(c => c.katastasi === 'ENERGO' && c.tipos === 'ADEIA').map(c => c.adeia_id));
-  const rows = adeies.filter(a => a.imerominia_lixis && a.imerominia_lixis < today && !closed.has(a.id))
+  const rows = adeies.filter(a => a.telos_isxyos && a.telos_isxyos < today && !closed.has(a.id))
     .map(a => ({ a, left: ypoloipa.filter(y => y.adeia_id === a.id && y.ypoloipo > 0) }))
     .filter(x => x.left.length);
   el.innerHTML = rows.map(({ a, left }) => `
     <div class="alert" style="background:#fffaf0;border:1px solid #f6ad55;color:#7b341e;margin-bottom:12px;">
-      ⚠️ Η άδεια <strong>${escapeHtml(a.arithmos_adeias)}</strong> έληξε στις ${fmtDate(a.imerominia_lixis)} και έχει υπόλοιπο:
+      ⚠️ Η άδεια <strong>${escapeHtml(a.arithmos_adeias)}</strong> ${a.imerominia_enimerosis && a.imerominia_enimerosis === a.telos_isxyos ? 'έπαψε να ισχύει (ενημέρωση αρχής)' : 'έληξε'} στις ${fmtDate(a.telos_isxyos)} και έχει υπόλοιπο:
       ${left.map(y => `${escapeHtml(y.nomiki_katigoria)} ${y.ypoloipo.toFixed(3)} ${escapeHtml(y.monada_metrisis)}`).join(', ')}.
       Κλείστε την από <em>Άδειες → 🔒 Κλείσιμο άδειας</em> (με μηδενισμό υπολοίπου).
     </div>`).join('');

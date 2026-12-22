@@ -56,7 +56,7 @@ export async function loadAdeies() {
   // Οι υπόλοιπες δεν χρωματίζονται. Κλικ σε χρωματισμένη γραμμή ανοίγει και το αντίγραφο.
   const rowState = a => {
     if (!a.adeia_arxeio || !(a.plithos_posotiton > 0)) return null;
-    const d = daysUntil(a.imerominia_lixis);
+    const d = daysUntil(a.telos_isxyos);
     return d !== null && d < 0 ? 'expired' : 'valid';
   };
   body.innerHTML=allAdeies.map(a=>{
@@ -67,7 +67,7 @@ export async function loadAdeies() {
     const lock = closedByAdeia.has(a.id) ? '🔒 ' : '';
     return `<tr style="cursor:pointer;${bg}" data-id="${a.id}" ${tip && !isClosed ? `title="${tip}"` : ''}>
     <td><strong>${lock}${escapeHtml(a.arithmos_adeias)}</strong></td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
-    <td style="white-space:nowrap">${a.imerominia_lixis ? fmtDate(a.imerominia_lixis) : '—'}</td>
+    <td style="white-space:nowrap">${a.imerominia_lixis ? fmtDate(a.imerominia_lixis) : '—'}${a.imerominia_enimerosis ? `<div style="font-size:11px;font-weight:400;">ενημ. αρχής ${fmtDate(a.imerominia_enimerosis)}</div>` : ''}</td>
   </tr>`;}).join('')||'<tr><td colspan="4" style="padding:20px;color:var(--muted)">Δεν υπάρχουν</td></tr>';
   hideAdeiaTip();
   body.querySelectorAll('tr[data-id]').forEach(tr => {
@@ -84,22 +84,43 @@ export async function loadAdeies() {
       if (rowState(a)) adeiaPreviewById(a.id, a.arithmos_adeias);
     });
   });
-  renderAdeiaExpiryBadge(getActiveAdeia(allAdeies));
+  renderAdeiaExpiryBadge(getActiveAdeies(allAdeies));
   await refreshAdeiaFileSection();   // ενότητα «Αντίγραφο Άδειας»: μήνυμα επιλογής ή κατάσταση της επιλεγμένης άδειας
 }
 
 // ── ΆΔΕΙΕΣ: ΥΠΕΝΘΥΜΙΣΗ ΛΗΞΗΣ ─────────────────────────────────────────────────
-// Μόνο μία άδεια είναι σε ισχύ κάθε φορά: η πιο πρόσφατα εκδοθείσα αντικαθιστά
-// τις προηγούμενες· αν λείπει η ημ. έκδοσης, θεωρούμε ενεργή την πιο πρόσφατα
-// καταχωρημένη (μεγαλύτερο id).
+// Άδεια «σε ισχύ» = όποια έχει ημερομηνία παύσης που δεν πέρασε (ή είναι η πιο πρόσφατη): ισχύει μέχρι την ΠΡΩΤΗ από την ημ. λήξης και την ημ.
+// ενημέρωσης της αρχής (`telos_isxyos`, υπολογίζεται στο backend). Μια νέα άδεια ΔΕΝ λήγει την παλιά —
+// μπορεί να είναι σε ισχύ περισσότερες από μία. Αν έχουν παύσει όλες, δείχνουμε την πιο πρόσφατη (ληγμένη).
+// Σειρά: πιο πρόσφατη έκδοση πρώτα· αν λείπει η ημ. έκδοσης, μεγαλύτερο id.
 const ADEIA_EXPIRY_TOAST_DAYS = 30;
 
-function getActiveAdeia(adeies) {
-  if (!adeies.length) return null;
+function recentFirst(adeies) {
   return [...adeies].sort((a, b) => {
     const da = a.imerominia_ekdosis || '', db = b.imerominia_ekdosis || '';
     return da !== db ? db.localeCompare(da) : b.id - a.id;
-  })[0];
+  });
+}
+
+export function getActiveAdeies(adeies) {
+  if (!adeies.length) return [];
+  const sorted = recentFirst(adeies);
+  // Άδεια χωρίς καμία ημερομηνία (λήξης/ενημέρωσης) δεν παρακολουθείται ξεχωριστά — μετράει μόνο αν είναι η πιο πρόσφατη
+  const live = sorted.filter((a, i) => {
+    const d = daysUntil(a.telos_isxyos);
+    return d === null ? i === 0 : d >= 0;
+  });
+  return live.length ? live : [sorted[0]];
+}
+
+function getActiveAdeia(adeies) {
+  return getActiveAdeies(adeies)[0] || null;
+}
+
+// Λόγος παύσης: ενημέρωση της αρχής (αν είναι η πρώτη ημερομηνία) ή λήξη
+function telosReason(a) {
+  return a.imerominia_enimerosis && (!a.imerominia_lixis || a.imerominia_enimerosis <= a.imerominia_lixis)
+    ? 'ενημέρωση αρχής' : 'λήξη';
 }
 
 function daysUntil(dateStr) {
@@ -108,12 +129,16 @@ function daysUntil(dateStr) {
   return Math.round((new Date(dateStr + 'T00:00:00') - today) / 86400000);
 }
 
-function renderAdeiaExpiryBadge(active) {
+function renderAdeiaExpiryBadge(actives) {
   const badge = document.getElementById('adeies-expiry-badge');
   const numEl = document.getElementById('adeia-strip-num');
   if (!badge) return;
-  if (!active) { badge.style.display = 'none'; return; }
-  const days_left = daysUntil(active.imerominia_lixis);
+  if (!actives || !actives.length) { badge.style.display = 'none'; return; }
+  const active = actives[0];
+  // Το χρώμα δείχνει την άδεια που παύει να ισχύει πρώτη (χωρίς ημερομηνία = τελευταία)
+  const dl = a => { const d = daysUntil(a.telos_isxyos); return d === null ? Infinity : d; };
+  const worst = [...actives].sort((a, b) => dl(a) - dl(b))[0];
+  const days_left = daysUntil(worst.telos_isxyos);
   const cls = days_left === null ? 'adeia-strip-default'
     : days_left < 0 ? 'adeia-strip-expired'
     : days_left <= 15 ? 'adeia-strip-urgent'
@@ -121,17 +146,19 @@ function renderAdeiaExpiryBadge(active) {
     : days_left <= 90 ? 'adeia-strip-notice'
     : 'adeia-strip-safe';
   badge.className = 'adeia-strip ' + cls;
-  if (numEl) numEl.textContent = active.arithmos_adeias;
-  badge.title = days_left === null
-    ? `Άδεια σε ισχύ: ${active.arithmos_adeias} (χωρίς ημ. λήξης) — κλικ για προβολή`
-    : `Άδεια σε ισχύ: ${active.arithmos_adeias} — λήγει ${fmtDate(active.imerominia_lixis)} — κλικ για προβολή`;
+  if (numEl) numEl.textContent = active.arithmos_adeias + (actives.length > 1 ? ` +${actives.length - 1}` : '');
+  const line = a => a.telos_isxyos
+    ? `${a.arithmos_adeias} — ισχύει μέχρι ${fmtDate(a.telos_isxyos)} (${telosReason(a)})`
+    : `${a.arithmos_adeias} (χωρίς ημ. λήξης)`;
+  badge.title = (actives.length > 1 ? `Άδειες σε ισχύ (${actives.length}):\n` : 'Άδεια σε ισχύ: ') + actives.map(line).join('\n') + '\nΚλικ για προβολή';
   badge.style.display = 'flex';
 }
 
 function adeiaExpiryMessage(a, days_left) {
-  if (days_left < 0) return `🔴 Άδεια ${a.arithmos_adeias} ΕΛΗΞΕ στις ${fmtDate(a.imerominia_lixis)} (πριν ${-days_left} ημέρες)`;
-  if (days_left === 0) return `🔴 Άδεια ${a.arithmos_adeias} λήγει ΣΗΜΕΡΑ (${fmtDate(a.imerominia_lixis)})`;
-  return `⏰ Άδεια ${a.arithmos_adeias} λήγει σε ${days_left} ημέρες (${fmtDate(a.imerominia_lixis)})`;
+  const why = telosReason(a) === 'λήξη' ? '' : ' λόγω ενημέρωσης αρχής';
+  if (days_left < 0) return `🔴 Άδεια ${a.arithmos_adeias} ΕΛΗΞΕ${why} στις ${fmtDate(a.telos_isxyos)} (πριν ${-days_left} ημέρες)`;
+  if (days_left === 0) return `🔴 Άδεια ${a.arithmos_adeias} λήγει${why} ΣΗΜΕΡΑ (${fmtDate(a.telos_isxyos)})`;
+  return `⏰ Άδεια ${a.arithmos_adeias} λήγει${why} σε ${days_left} ημέρες (${fmtDate(a.telos_isxyos)})`;
 }
 
 // Κλικ στη λωρίδα → εναλλαγή στη σελίδα Άδειες + φόρτωση της άδειας σε ισχύ
@@ -152,10 +179,10 @@ document.getElementById('adeies-expiry-badge')?.addEventListener('click', async 
 export async function checkAdeiaExpiryOnStartup() {
   try {
     const adeies = await py('get_adeies');
-    const active = getActiveAdeia(adeies);
-    renderAdeiaExpiryBadge(active);
-    if (active) {
-      const days_left = daysUntil(active.imerominia_lixis);
+    const actives = getActiveAdeies(adeies);
+    renderAdeiaExpiryBadge(actives);
+    for (const active of actives) {
+      const days_left = daysUntil(active.telos_isxyos);
       if (days_left !== null && days_left <= ADEIA_EXPIRY_TOAST_DAYS) {
         window._showToast?.(adeiaExpiryMessage(active, days_left), days_left < 0 ? 'error' : 'warn');
       }
@@ -176,6 +203,7 @@ export async function fillAdeiaForm(a) {
   document.getElementById('adeia-perigrafi').value=a.perigrafi||'';
   document.getElementById('adeia-ekdosi').value=a.imerominia_ekdosis||'';
   document.getElementById('adeia-lixis').value=a.imerominia_lixis||'';
+  document.getElementById('adeia-enimerosi').value=a.imerominia_enimerosis||'';
   document.getElementById('adeia-del-btn').style.display='inline-flex';
   document.getElementById('adeia-ylika-section').style.display='';
   await refreshAdeiaFileSection(a.id);
@@ -243,6 +271,7 @@ export async function saveAdeia() {
     syntomografia_ekdousas: document.getElementById('adeia-syntomografia').value.trim()||null,
     imerominia_ekdosis: document.getElementById('adeia-ekdosi').value||null,
     imerominia_lixis:   document.getElementById('adeia-lixis').value||null,
+    imerominia_enimerosis: document.getElementById('adeia-enimerosi').value||null,
   };
   if (!body.arithmos_adeias) { alert('Ο αριθμός άδειας είναι υποχρεωτικός.'); return; }
   const _unlock = _lock(event?.target);
@@ -271,7 +300,7 @@ export async function deleteAdeia() {
 export function clearAdeiaForm() {
   document.getElementById('adeia-edit-id').value='';
   document.getElementById('adeia-form-title').textContent='Νέα Άδεια';
-  ['adeia-num','adeia-perigrafi','adeia-syntomografia','adeia-ekdosi','adeia-lixis'].forEach(id => {
+  ['adeia-num','adeia-perigrafi','adeia-syntomografia','adeia-ekdosi','adeia-lixis','adeia-enimerosi'].forEach(id => {
     document.getElementById(id).value='';
   });
   document.getElementById('adeia-del-btn').style.display='none';
@@ -288,9 +317,9 @@ export function openCloseAdeia() {
   if (!a) { alert('Επιλέξτε πρώτα μια άδεια.'); return; }
   document.getElementById('close-adeia-num').textContent = a.arithmos_adeias;
   document.getElementById('close-adeia-apo').value = a.imerominia_ekdosis || '';
-  document.getElementById('close-adeia-eos').value = a.imerominia_lixis || '';
+  document.getElementById('close-adeia-eos').value = a.telos_isxyos || '';
   document.getElementById('close-adeia-simeiosi').value = '';
-  const dl = daysUntil(a.imerominia_lixis);
+  const dl = daysUntil(a.telos_isxyos);
   const canZero = dl !== null && dl < 0;   // μηδενισμός μόνο σε ληγμένη άδεια
   const cb = document.getElementById('close-adeia-mideniko');
   cb.checked = false;

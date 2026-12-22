@@ -584,10 +584,14 @@ function createWindow() {
 // διεργασία, πριν καν φορτωθεί το index.html.
 function pickActiveAdeia(adeies) {
   if (!adeies || !adeies.length) return null;
-  return [...adeies].sort((a, b) => {
+  const sorted = [...adeies].sort((a, b) => {
     const da = a.imerominia_ekdosis || '', db = b.imerominia_ekdosis || '';
     return da !== db ? db.localeCompare(da) : b.id - a.id;
-  })[0];
+  });
+  // Σε ισχύ = δεν έχει παύσει (πρώτη από λήξη/ενημέρωση αρχής = telos_isxyos)· αλλιώς η πιο πρόσφατη
+  // Μετράει όποια έχει ημερομηνία παύσης που δεν πέρασε, ή η πιο πρόσφατη χωρίς ημερομηνία
+  const live = sorted.filter((a, i) => { const d = daysUntilDate(a.telos_isxyos); return d === null ? i === 0 : d >= 0; });
+  return live[0] || sorted[0];
 }
 
 function daysUntilDate(dateStr) {
@@ -619,8 +623,8 @@ function createSplashWindow() {
     if (!active) { splashWindow?.close(); return; }
     splashWindow?.webContents.send('adeia-info', {
       arithmos_adeias: active.arithmos_adeias,
-      imerominia_lixis: active.imerominia_lixis,
-      days_left: daysUntilDate(active.imerominia_lixis),
+      imerominia_lixis: active.telos_isxyos,
+      days_left: daysUntilDate(active.telos_isxyos),
     });
   }).catch(e => {
     console.error('[Splash] Αποτυχία φόρτωσης άδειας:', e.message);
