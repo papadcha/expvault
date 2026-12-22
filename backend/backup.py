@@ -209,11 +209,31 @@ def _restore_adeies(folder: Path) -> list:
 
 # ── Local backup ──────────────────────────────────────────────────────────────
 
+def _host_tag() -> str:
+    """Όνομα υπολογιστή για τα ονόματα των backup (μόνο [A-Za-z0-9-], έως 20 χαρακτήρες)· κενό αν δεν βγαίνει."""
+    try:
+        return re.sub(r'[^0-9A-Za-z\-]', '', socket.gethostname())[:20]
+    except Exception:
+        return ''
+
+
 def _dest_name(ts: str, reason: str = None) -> str:
-    """Ονομασία αρχείου backup — προαιρετικό reason suffix (π.χ. 'annual',
-    'adeia1', 'adeia2') ώστε να ξεχωρίζει στη λίστα backups το γιατί τρέχει
-    κάθε backup (manual/auto-on-close δεν έχουν reason, ίδιο format με πριν)."""
-    return f'{PREFIX}{ts}_{reason}{EXT}' if reason else f'{PREFIX}{ts}{EXT}'
+    """Ονομασία αρχείου backup: `expvault_backup_<ώρα>[_<υπολογιστής>][_<λόγος>].db`.
+    Ο λόγος (π.χ. 'annual', 'adeia1', 'adeia2', 'close-…') ξεχωρίζει γιατί τρέχει το backup·
+    ο υπολογιστής δείχνει από πού έγινε (χρήσιμο όταν πολλοί γράφουν στον ίδιο NAS).
+    Η ώρα μένει πρώτη, ώστε η ταξινόμηση κατά όνομα να παραμένει χρονολογική."""
+    parts = [ts]
+    host = _host_tag()
+    if host:
+        parts.append(host)
+    if reason:
+        parts.append(reason)
+    return f'{PREFIX}{"_".join(parts)}{EXT}'
+
+
+def _is_protected(name: str) -> bool:
+    """Backups που δεν σβήνονται ποτέ από το κυλιόμενο όριο: κλεισίματος περιόδου (`_close-…`) και ετήσια (`_annual`)."""
+    return '_close-' in name or name[:-len(EXT)].endswith('_annual')
 
 
 def _do_local_backup(folder: str, max_keep: int, reason: str = None) -> dict:
@@ -234,8 +254,8 @@ def _do_local_backup(folder: str, max_keep: int, reason: str = None) -> dict:
     except Exception as e:
         return {'ok': False, 'error': str(e), 'folder': folder}
 
-    # Τα backups κλεισίματος περιόδου (`_close-…`) δεν σβήνονται ποτέ από το κυλιόμενο όριο
-    backups = sorted(b for b in p.glob(f'{PREFIX}*{EXT}') if '_close-' not in b.name)
+    # Τα backups κλεισίματος περιόδου (`_close-…`) και τα ετήσια (`_annual`) δεν σβήνονται ποτέ από το κυλιόμενο όριο
+    backups = sorted(b for b in p.glob(f'{PREFIX}*{EXT}') if not _is_protected(b.name))
     for old in backups[:-max_keep]:
         try:
             old.unlink()
@@ -296,7 +316,8 @@ def _do_rclone_backup(remote: str, max_keep: int, reason: str = None) -> dict:
             capture_output=True, text=True, timeout=60
         )
         if ls.returncode == 0:
-            files = sorted(json.loads(ls.stdout or '[]'), key=lambda x: x['Name'])
+            files = sorted((x for x in json.loads(ls.stdout or '[]') if not _is_protected(x['Name'])),
+                           key=lambda x: x['Name'])
             for old in files[:-max_keep]:
                 subprocess.run(
                     [RCLONE_BIN, 'deletefile', f"{remote.rstrip('/')}/{old['Name']}"],
