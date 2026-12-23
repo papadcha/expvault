@@ -961,6 +961,7 @@
       <div style="display:flex;gap:10px;margin-bottom:28px;">
         <button onclick="bkSave()" style="padding:9px 22px;background:var(--accent);border:none;border-radius:6px;color:#fff;font-weight:600;font-size:13px;cursor:pointer;">💾 Αποθήκευση Ρυθμίσεων</button>
         <button onclick="bkNow()" style="padding:9px 22px;background:var(--card);border:1px solid var(--accent);border-radius:6px;color:var(--accent);font-weight:600;font-size:13px;cursor:pointer;">▶ Backup Τώρα</button>
+        <button onclick="bkOrphans()" title="PDF αδειών που δεν χρησιμοποιεί πια καμία άδεια — μετακινούνται, δεν διαγράφονται" style="padding:9px 22px;background:var(--card);border:1px solid rgba(255,255,255,0.15);border-radius:6px;color:var(--text);font-size:13px;cursor:pointer;">🧹 Ορφανά PDF αδειών</button>
       </div>
 
       <!-- Τελευταίο backup -->
@@ -1143,7 +1144,7 @@
 <script type="module">
 import { escapeHtml, py, todayInput, _lock, fmtDate, showConfirm, closeConfirm, checkAdeiaThresholdsOnStartup, checkAdeiaBackupsOnStartup } from './js/utils.js';
 import { tplReset, tplLoadPdf, tplCapture, tplPreview, tplSave, loadTplList, tplDelete, tplExport, tplImport } from './js/templates.js';
-import { loadBackupPage, bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore } from './js/backup.js';
+import { loadBackupPage, bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore, bkOrphans } from './js/backup.js';
 import { submitVersionIssueReport, showVersionHistory, refreshPresenceList, updateSidebarPresenceBadge } from './js/version-notice.js';
 import { refreshLeaseBanner, leaseAcquire, leaseTakeover, leaseAnswer, leaseGiveUp, leaseHandNow, syncLoad, syncPushForce } from './js/lease.js';
 import { loadDropdowns } from './js/state.js';
@@ -1183,7 +1184,7 @@ import {
 Object.assign(window, {
   adeiaAttachFile, adeiaPreviewFile, adeiaRemoveFile,
   tplReset, tplLoadPdf, tplCapture, tplPreview, tplSave, tplDelete, tplExport, tplImport,
-  bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore,
+  bkPickDir, bkSetRemote, bkRefreshRemotes, bkOpenRcloneTerminal, bkDeleteRemote, bkSave, bkNow, bkRestore, bkOrphans,
   submitVersionIssueReport, showVersionHistory, refreshPresenceList,
   closeConfirm,
   leaseAcquire, leaseTakeover, leaseAnswer, leaseGiveUp, leaseHandNow, syncLoad, syncPushForce,

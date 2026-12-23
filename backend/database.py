@@ -796,6 +796,12 @@ def get_adeia_arxeio(id):
         r = conn.execute("SELECT adeia_arxeio FROM adeies WHERE id=?", (id,)).fetchone()
         return r[0] if r else None
 
+def get_all_adeia_arxeia():
+    """Τα ονόματα αρχείων PDF που αναφέρουν οι άδειες (για τον έλεγχο ορφανών)."""
+    with get_db() as conn:
+        return [r[0] for r in conn.execute(
+            "SELECT adeia_arxeio FROM adeies WHERE COALESCE(adeia_arxeio,'') <> ''")]
+
 def get_adeia_arithmos(id):
     with get_db() as conn:
         r = conn.execute("SELECT arithmos_adeias FROM adeies WHERE id=?", (id,)).fetchone()

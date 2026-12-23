@@ -113,7 +113,11 @@ body { font-family: var(--sans); background: var(--bg); color: var(--text); min-
 .main { margin-left: 220px; padding: 32px; min-height: 100vh; }
 .lease-banner {
   flex-direction: column; align-items: stretch; gap: 8px; margin: 0 0 20px; padding: 10px 14px; font-size: 13px;
-  border-radius: 8px; background: rgba(245,158,11,0.18); border: 1px solid rgba(245,158,11,0.5);
+  border-radius: 8px; border: 1px solid rgba(245,158,11,0.5);
+  /* Μένει πάντα στο πάνω μέρος της οθόνης όταν κυλά η σελίδα· συμπαγές φόντο κάτω από το χρώμα ώστε να μη φαίνεται το περιεχόμενο από πίσω. */
+  position: sticky; top: -32px; z-index: 40;   /* -32px = το padding του .main, ώστε να κολλά στην άκρη */
+  background: linear-gradient(rgba(245,158,11,0.18), rgba(245,158,11,0.18)), var(--bg);
+  box-shadow: 0 4px 10px -6px rgba(0,0,0,0.35);
 }
 .lease-row { display: flex; align-items: center; gap: 12px; }
 .page { display: none; }

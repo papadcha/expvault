@@ -219,7 +219,7 @@ def export_to_file(path):
 
 def import_from_file(path):
     import json
-    with open(path, encoding='utf-8') as fh:
+    with open(path, encoding='utf-8-sig') as fh:   # -sig: δέχεται και BOM
         payload = json.load(fh)
     templates = payload.get('templates', [])
     ensure_table()

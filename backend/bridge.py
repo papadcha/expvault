@@ -170,6 +170,12 @@ def handle(cmd, payload):
     if cmd == 'get_adeia_file':
         return adeia_files.get(_int_id({'id': payload['adeia_id']}))
 
+    if cmd == 'list_orphan_adeia_files':
+        return adeia_files.list_orphans()
+
+    if cmd == 'quarantine_orphan_adeia_files':
+        return adeia_files.quarantine_orphans()
+
     if cmd == 'remove_adeia_file':
         return adeia_files.remove(_int_id({'id': payload['adeia_id']}))
 

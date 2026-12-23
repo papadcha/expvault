@@ -253,7 +253,7 @@ async function checkVersionNotice(mainWindow) {
 function _loadGithubToken() {
   try {
     const raw = fs.readFileSync(path.join(__dirname, 'github-token.json'), 'utf-8');
-    return JSON.parse(raw).token || null;
+    return JSON.parse(raw.replace(/^\uFEFF/, '')).token || null;   // χωρίς BOM (Σημειωματάριο/PowerShell 5.1)
   } catch (e) {
     return null;
   }

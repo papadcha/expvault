@@ -183,7 +183,7 @@ const ALLOWED_PYTHON_COMMANDS = new Set([
   'close_period', 'reopen_period', 'get_kleisimata', 'get_auxon_counter', 'set_auxon_counter',
   'get_adeia_katigoria_remaining', 'check_adeia_thresholds', 'set_adeia_katigoria',
   'delete_adeia_yliko', 'delete_adeia',
-  'attach_adeia_file', 'get_adeia_file', 'remove_adeia_file',
+  'attach_adeia_file', 'get_adeia_file', 'remove_adeia_file', 'list_orphan_adeia_files', 'quarantine_orphan_adeia_files',
   'get_kiniseis', 'add_kinisi', 'update_kinisi', 'update_agora_ref', 'delete_kinisi',
   'batch_update_parstatiko',
   'get_apothemates',

@@ -208,6 +208,27 @@ export async function bkNow() {
   }
 }
 
+export async function bkOrphans() {
+  try {
+    const list = await py('list_orphan_adeia_files');
+    if (!list.length) { alert('Δεν βρέθηκαν ορφανά PDF αδειών.'); return; }
+    const kb = n => Math.round(n / 1024) + ' KB';
+    showConfirm(
+      `Βρέθηκαν ${list.length} PDF αδειών που δεν τα χρησιμοποιεί καμία άδεια:\n\n` +
+      list.map(o => `• ${o.name} (${kb(o.size)})`).join('\n') +
+      `\n\nΘα μετακινηθούν στον υποφάκελο adeies\\_orphans του φακέλου δεδομένων (δεν διαγράφονται).`,
+      async () => {
+        try {
+          const r = await py('quarantine_orphan_adeia_files');
+          alert(`Μετακινήθηκαν ${r.moved.length} αρχεία στο adeies\\_orphans.`);
+        } catch (e) { alert('⚠️ ' + e.message); }
+      }
+    );
+  } catch (e) {
+    alert('⚠️ ' + e.message);
+  }
+}
+
 export async function bkRestore(path) {
   showConfirm(
     `Επαναφορά από αντίγραφο;\n\n${path}\n\nΤα τρέχοντα δεδομένα θα αντικατασταθούν. Η εφαρμογή θα επανεκκινηθεί.`,

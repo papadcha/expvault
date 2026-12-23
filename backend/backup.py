@@ -21,7 +21,7 @@ RCLONE_BIN = os.environ.get('EXPVAULT_RCLONE_PATH') or 'rclone'
 
 def _load():
     if CONFIG_PATH.exists():
-        with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
+        with open(CONFIG_PATH, 'r', encoding='utf-8-sig') as f:   # -sig: δέχεται και BOM (PowerShell 5.1/Σημειωματάριο)
             content = f.read().strip()
             if content:
                 return json.loads(content)

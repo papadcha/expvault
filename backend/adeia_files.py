@@ -111,6 +111,44 @@ def get(adeia_id: int) -> dict:
             'kind': 'pdf' if ext == '.pdf' else 'image', 'size': os.path.getsize(path)}
 
 
+ORPHAN_DIR = '_orphans'   # υποφάκελος μέσα στο adeies/· το backup/sync αντιγράφει μόνο τα *.pdf του πρώτου επιπέδου
+
+
+def list_orphans() -> list:
+    """PDF του φακέλου adeies/ που δεν τα χρησιμοποιεί πια καμία άδεια (π.χ. μετά από αλλαγή αριθμού).
+    Μόνο ανάγνωση."""
+    d = _dir()
+    if not os.path.isdir(d):
+        return []
+    used = set(database.get_all_adeia_arxeia())
+    out = []
+    for name in sorted(os.listdir(d)):
+        p = os.path.join(d, name)
+        if (os.path.isfile(p) and os.path.splitext(name)[1].lower() in ALLOWED_EXT
+                and name not in used):
+            out.append({'name': name, 'size': os.path.getsize(p)})
+    return out
+
+
+def quarantine_orphans() -> dict:
+    """Μετακινεί (ΔΕΝ διαγράφει) τα ορφανά PDF στο adeies/_orphans/. Ο χρήστης τα σβήνει χειροκίνητα αν θέλει."""
+    orphans = list_orphans()
+    if not orphans:
+        return {'moved': []}
+    qdir = os.path.join(_dir(), ORPHAN_DIR)
+    os.makedirs(qdir, exist_ok=True)
+    moved = []
+    for o in orphans:
+        src = os.path.join(_dir(), o['name'])
+        dst = os.path.join(qdir, o['name'])
+        if os.path.exists(dst):   # ποτέ αντικατάσταση: προστίθεται ώρα στο όνομα
+            stem, ext = os.path.splitext(o['name'])
+            dst = os.path.join(qdir, f"{stem}__{__import__('time').strftime('%Y%m%d_%H%M%S')}{ext}")
+        os.replace(src, dst)
+        moved.append(o['name'])
+    return {'moved': moved}
+
+
 def remove(adeia_id: int) -> dict:
     adeia_id = int(adeia_id)
     remove_by_name(database.get_adeia_arxeio(adeia_id))
