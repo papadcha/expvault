@@ -600,6 +600,17 @@ function daysUntilDate(dateStr) {
   return Math.round((new Date(dateStr + 'T00:00:00') - today) / 86400000);
 }
 
+async function waitStartupCheck(maxMs = 6000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < maxMs) {
+    try {
+      const st = await callPython('lease_status');
+      if (!st || st.mode !== 'checking') return;
+    } catch (e) { return; }
+    await new Promise(r => setTimeout(r, 300));
+  }
+}
+
 function createSplashWindow() {
   splashWindow = new BrowserWindow({
     width: 440, height: 280,
@@ -618,7 +629,9 @@ function createSplashWindow() {
   splashWindow.once('ready-to-show', () => splashWindow?.show());
   splashWindow.on('closed', () => { splashWindow = null; });
 
-  callPython('get_adeies').then(adeies => {
+  // Πρώτα ο πρώτος έλεγχος της εκκίνησης (lease_tick): αν ο άλλος υπολογιστής έχει νεότερη βάση, φορτώνεται εκεί —
+  // αλλιώς το splash έδειχνε τις ημερομηνίες της προηγούμενης φοράς. Όριο αναμονής, ώστε ένας NAS που δεν απαντά να μην το καθυστερεί.
+  waitStartupCheck().then(() => callPython('get_adeies')).then(adeies => {
     const active = pickActiveAdeia(adeies);
     if (!active) { splashWindow?.close(); return; }
     splashWindow?.webContents.send('adeia-info', {
