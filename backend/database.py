@@ -566,8 +566,15 @@ def get_all_adeies():
         r['telos_isxyos'] = telos_isxyos(r.get('imerominia_lixis'), r.get('imerominia_enimerosis'))
     return rows
 
+def _check_enimerosi(d):
+    """Η ενημέρωση της αρχής είναι γεγονός που έχει ήδη γίνει (παύει αμέσως την άδεια)· δεν μπορεί να είναι μελλοντική."""
+    if d and str(d) > datetime.now().strftime('%Y-%m-%d'):
+        raise ValueError('Η ημερομηνία ενημέρωσης αρχής δεν μπορεί να είναι μελλοντική — καταχωρείται όταν έχει γίνει η ενημέρωση.')
+
+
 def add_adeia(arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdosis=None, imerominia_lixis=None,
               imerominia_enimerosis=None):
+    _check_enimerosi(imerominia_enimerosis)
     with get_db() as conn:
         cur = conn.execute(
             "INSERT INTO adeies(arithmos_adeias,perigrafi,syntomografia_ekdousas,imerominia_ekdosis,imerominia_lixis,imerominia_enimerosis) VALUES(?,?,?,?,?,?)",
@@ -578,6 +585,7 @@ def add_adeia(arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdos
 
 def update_adeia(id, arithmos, perigrafi, syntomografia_ekdousas=None, imerominia_ekdosis=None, imerominia_lixis=None,
                  imerominia_enimerosis=None):
+    _check_enimerosi(imerominia_enimerosis)
     with get_db() as conn:
         _assert_adeia_unlocked(conn, id)
         conn.execute(

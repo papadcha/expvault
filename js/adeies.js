@@ -67,7 +67,7 @@ export async function loadAdeies() {
     const lock = closedByAdeia.has(a.id) ? '🔒 ' : '';
     return `<tr style="cursor:pointer;${bg}" data-id="${a.id}" ${tip && !isClosed ? `title="${tip}"` : ''}>
     <td><strong>${lock}${escapeHtml(a.arithmos_adeias)}</strong></td><td>${escapeHtml(a.perigrafi)||'—'}</td><td>${escapeHtml(a.syntomografia_ekdousas)||'—'}</td>
-    <td style="white-space:nowrap">${a.imerominia_lixis ? fmtDate(a.imerominia_lixis) : '—'}${a.imerominia_enimerosis ? `<div style="font-size:11px;font-weight:400;">ενημ. αρχής ${fmtDate(a.imerominia_enimerosis)}</div>` : ''}</td>
+    <td style="white-space:nowrap">${(a.imerominia_enimerosis || a.imerominia_lixis) ? fmtDate(a.imerominia_enimerosis || a.imerominia_lixis) : '—'}</td>
   </tr>`;}).join('')||'<tr><td colspan="4" style="padding:20px;color:var(--muted)">Δεν υπάρχουν</td></tr>';
   hideAdeiaTip();
   body.querySelectorAll('tr[data-id]').forEach(tr => {
@@ -205,6 +205,7 @@ export async function fillAdeiaForm(a) {
   document.getElementById('adeia-ekdosi').value=a.imerominia_ekdosis||'';
   document.getElementById('adeia-lixis').value=a.imerominia_lixis||'';
   document.getElementById('adeia-enimerosi').value=a.imerominia_enimerosis||'';
+  _enimerosiMax();
   document.getElementById('adeia-del-btn').style.display='inline-flex';
   document.getElementById('adeia-ylika-section').style.display='';
   await refreshAdeiaFileSection(a.id);
@@ -275,6 +276,10 @@ export async function saveAdeia() {
     imerominia_enimerosis: document.getElementById('adeia-enimerosi').value||null,
   };
   if (!body.arithmos_adeias) { alert('Ο αριθμός άδειας είναι υποχρεωτικός.'); return; }
+  const _today = new Date(); _today.setMinutes(_today.getMinutes() - _today.getTimezoneOffset());
+  if (body.imerominia_enimerosis && body.imerominia_enimerosis > _today.toISOString().slice(0, 10)) {
+    alert('Η ημερομηνία ενημέρωσης αρχής δεν μπορεί να είναι μελλοντική.'); return;
+  }
   const _unlock = _lock(event?.target);
   try {
     if (id) {
@@ -298,7 +303,15 @@ export async function deleteAdeia() {
   if (id) confirmDelete('adeia',id);
 }
 
+// Η ενημέρωση αρχής είναι γεγονός που έχει γίνει — το πεδίο δεν δέχεται μελλοντική ημερομηνία.
+function _enimerosiMax() {
+  const t = new Date(); t.setMinutes(t.getMinutes() - t.getTimezoneOffset());
+  const el = document.getElementById('adeia-enimerosi');
+  if (el) el.max = t.toISOString().slice(0, 10);
+}
+
 export function clearAdeiaForm() {
+  _enimerosiMax();
   document.getElementById('adeia-edit-id').value='';
   document.getElementById('adeia-form-title').textContent='Νέα Άδεια';
   ['adeia-num','adeia-perigrafi','adeia-syntomografia','adeia-ekdosi','adeia-lixis','adeia-enimerosi'].forEach(id => {
