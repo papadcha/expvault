@@ -815,6 +815,10 @@ def find_adeia_by_arxeio(filename):
 def set_adeia_arxeio(id, filename):
     with get_db() as conn:
         conn.execute("UPDATE adeies SET adeia_arxeio=? WHERE id=?", (filename, id))
+        # Η αντικατάσταση PDF με το ΙΔΙΟ όνομα δεν αλλάζει καμία τιμή· ο συγχρονισμός όμως ανεβάζει μόνο όταν αλλάξει το αρχείο
+        # της βάσης. Αύξηση του user_version (δεν το χρησιμοποιεί τίποτε άλλο, χωρίς αλλαγή σχήματος) → η βάση «βρώμικη» → ανεβαίνει και το PDF.
+        v = conn.execute("PRAGMA user_version").fetchone()[0]
+        conn.execute(f"PRAGMA user_version = {(int(v) + 1) % 2147483647}")
 
 def delete_adeia(id):
     with get_db() as conn:

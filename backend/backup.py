@@ -197,11 +197,20 @@ def _restore_adeies(folder: Path) -> list:
     target = DB_PATH.parent / ADEIES_DIR
     failed = []
     for name in names:
-        if os.path.basename(name) != name or (target / name).exists():
+        if os.path.basename(name) != name:
             continue
+        src, dst = folder / ADEIES_DIR / name, target / name
         try:
             target.mkdir(exist_ok=True)
-            _copy_atomic(folder / ADEIES_DIR / name, target / name)
+            if dst.exists():
+                # Υπάρχει τοπικά: αντικαθίσταται ΜΟΝΟ αν το αρχείο της πηγής διαφέρει ΚΑΙ είναι νεότερο (ώρα τροποποίησης,
+                # που το copy2 διατηρεί). Το τοπικό κρατιέται στο adeies/_orphans (δεν ανεβαίνει στον NAS).
+                if not src.is_file() or _same_file(src, dst) or src.stat().st_mtime <= dst.stat().st_mtime + 2:
+                    continue
+                keep = target / '_orphans'
+                keep.mkdir(exist_ok=True)
+                shutil.copy2(dst, keep / f"{dst.stem}__{datetime.now().strftime(TIMESTAMP_FMT)}{dst.suffix}")
+            _copy_atomic(src, dst)
         except OSError:
             failed.append(name)
     return failed
