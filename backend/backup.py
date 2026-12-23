@@ -175,6 +175,9 @@ def _backup_adeies(folder: Path, ts: str) -> list:
             if dest.exists():
                 if _same_file(pdf, dest):
                     continue
+                # Ο προορισμός έχει ΝΕΟΤΕΡΟ αρχείο (π.χ. το ανέβασε άλλος υπολογιστής): δεν το αντικαθιστά το παλιότερο τοπικό.
+                if pdf.stat().st_mtime <= dest.stat().st_mtime + 2:
+                    continue
                 shutil.copy2(dest, target / f'{dest.stem}__{ts}{dest.suffix}')
             _copy_atomic(pdf, dest)
         except OSError:
