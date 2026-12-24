@@ -156,10 +156,16 @@ function renderAdeiaExpiryBadge(actives) {
 }
 
 function adeiaExpiryMessage(a, days_left) {
-  const why = telosReason(a) === 'λήξη' ? '' : ' λόγω ενημέρωσης αρχής';
-  if (days_left < 0) return `🔴 Άδεια ${a.arithmos_adeias} ΕΛΗΞΕ${why} στις ${fmtDate(a.telos_isxyos)} (πριν ${-days_left} ημέρες)`;
-  if (days_left === 0) return `🔴 Άδεια ${a.arithmos_adeias} λήγει${why} ΣΗΜΕΡΑ (${fmtDate(a.telos_isxyos)})`;
-  return `⏰ Άδεια ${a.arithmos_adeias} λήγει${why} σε ${days_left} ημέρες (${fmtDate(a.telos_isxyos)})`;
+  if (telosReason(a) !== 'λήξη') {
+    // Ενημέρωση αρχής: γεγονός που έχει ήδη γίνει και παύει αμέσως την άδεια — δεν «λήγει»
+    if (days_left === 0) return `🔴 Άδεια ${a.arithmos_adeias} έπαψε να ισχύει σήμερα (ενημέρωση αρχής)`;
+    if (days_left < 0) return `🔴 Άδεια ${a.arithmos_adeias} έπαψε να ισχύει (ενημέρωση αρχής) στις ${fmtDate(a.telos_isxyos)} (πριν ${-days_left} ημέρες)`;
+    // Μελλοντική ημερομηνία: μόνο από παλιά δεδομένα (η φόρμα δεν τη δέχεται πια)
+    return `⏰ Άδεια ${a.arithmos_adeias}: ενημέρωση αρχής στις ${fmtDate(a.telos_isxyos)} (σε ${days_left} ημέρες)`;
+  }
+  if (days_left < 0) return `🔴 Άδεια ${a.arithmos_adeias} ΕΛΗΞΕ στις ${fmtDate(a.telos_isxyos)} (πριν ${-days_left} ημέρες)`;
+  if (days_left === 0) return `🔴 Άδεια ${a.arithmos_adeias} λήγει ΣΗΜΕΡΑ (${fmtDate(a.telos_isxyos)})`;
+  return `⏰ Άδεια ${a.arithmos_adeias} λήγει σε ${days_left} ημέρες (${fmtDate(a.telos_isxyos)})`;
 }
 
 // Κλικ στη λωρίδα → εναλλαγή στη σελίδα Άδειες + φόρτωση της άδειας σε ισχύ
