@@ -22,6 +22,44 @@ function _row(text, btn = '') {
   return `<div class="lease-row"><div style="flex:1;min-width:0;">${text}</div>${btn}</div>`;
 }
 
+// ── Προορισμός που δεν απαντά ενώ κάποιος άλλος απαντά ────────────────────────
+// Το δικαίωμα και η βάση συνεχίζουν να δουλεύουν όσο απαντά έστω ένας προορισμός, αλλά ο χειριστής πρέπει να ξέρει ότι
+// ένας (π.χ. ο δεύτερος NAS, το δίχτυ ασφαλείας) λείπει. Δείχνεται μόνο αν αποτύχει σε ≥2 διαδοχικούς ελέγχους
+// (ένας αποτυχημένος έλεγχος από στιγμιαίο κόλλημα του δικτύου δεν πρέπει να τρομάζει).
+const _FAILS_TO_SHOW = 2;
+const _destFails = new Map();            // προορισμός → διαδοχικοί αποτυχημένοι έλεγχοι
+let _destChecked = null;                  // `checked` του τελευταίου έλεγχου που μετρήθηκε
+let _hbPaths = new Set();                 // προορισμοί «μόνο παρουσία/δικαίωμα» (heartbeat_paths)
+let _hbFetched = 0;
+
+function _refreshHbPaths() {
+  if (Date.now() - _hbFetched < 60000) return;
+  _hbFetched = Date.now();
+  py('get_backup_config').then(c => { _hbPaths = new Set((c && c.heartbeat_paths) || []); }).catch(() => {});
+}
+
+function _shortDest(p) {
+  const parts = String(p).split(/[\\/]+/).filter(Boolean);
+  if (/^[A-Za-z]:$/.test(parts[0] || '') || String(p).includes(':') && !String(p).startsWith('\\\\')) return String(p);   // C:\…, remote:path
+  return parts.length > 3 ? `\\\\${parts[0]}\\…\\${parts[parts.length - 1]}` : `\\\\${parts.join('\\')}`;
+}
+
+// Επιστρέφει τους προορισμούς που αποτυγχάνουν ≥2 φορές ενώ ένας άλλος απαντά.
+export function partialDestinationFailures(st) {
+  const dests = (st && st.destinations) || [];
+  if (!st || ['disabled', 'checking', 'unknown'].includes(st.mode) || !dests.length) { _destFails.clear(); return []; }
+  if (st.checked && st.checked !== _destChecked) {          // μέτρηση μόνο σε νέο έλεγχο (όχι σε κάθε επανασχεδίαση)
+    _destChecked = st.checked;
+    const names = new Set(dests.map(d => d.destination));
+    for (const k of [..._destFails.keys()]) if (!names.has(k)) _destFails.delete(k);
+    for (const d of dests) _destFails.set(d.destination, d.ok ? 0 : (_destFails.get(d.destination) || 0) + 1);
+  }
+  if (!dests.some(d => d.ok)) return [];                   // κανένας δεν απαντά: το αναλαμβάνει το «κανένας προορισμός»
+  return dests.filter(d => !d.ok && (_destFails.get(d.destination) || 0) >= _FAILS_TO_SHOW);
+}
+
+export function renderLeaseStatus(st) { _render(st); }
+
 function _render(st) {
   const el = document.getElementById('lease-banner');
   if (!el) return;
@@ -108,6 +146,18 @@ function _render(st) {
         `<button class="btn btn-sm btn-outline" onclick="syncPushForce()">Ανέβασμα παρ' όλα αυτά</button>`));
     } else if (st.can_write && sy.pending && (sy.status === 'unreachable' || sy.status === 'error')) {
       rows.push(_row('⚠️ <b>Υπάρχουν αλλαγές που δεν έχουν ανεβεί στον NAS</b> — θα ανέβουν αυτόματα όταν επανέλθει.'));
+    }
+  }
+
+  // Προορισμός που δεν απαντά ενώ άλλος απαντά (η εργασία συνεχίζεται, αλλά κάτι δεν δουλεύει)
+  if (st && st.mode !== 'disabled') {
+    _refreshHbPaths();
+    for (const d of partialDestinationFailures(st)) {
+      const hb = _hbPaths.has(d.destination);
+      const err = d.error ? `<div style="font-size:12px;opacity:.85;margin-top:2px;">${escapeHtml(d.error)}</div>` : '';
+      rows.push(_row(hb
+        ? `⚠️ <b>Ο προορισμός παρουσίας/δικαιώματος «${escapeHtml(_shortDest(d.destination))}» δεν απαντά.</b> Η εργασία συνεχίζεται, αλλά το δικαίωμα καταχώρησης προστατεύεται μόνο από τους υπόλοιπους προορισμούς.${err}`
+        : `⚠️ <b>Ο προορισμός «${escapeHtml(_shortDest(d.destination))}» δεν απαντά.</b> Η εργασία συνεχίζεται, αλλά η βάση και τα PDF αδειών δεν ανεβαίνουν εκεί — δεν έχει ενημερωμένο αντίγραφο μέχρι να επανέλθει.${err}`));
     }
   }
 
