@@ -437,11 +437,23 @@ def restore_preview(path: str) -> dict:
     valid, err = _validate_sqlite_file(path)
     if not valid:
         return {'ok': False, 'error': err}
+    import tempfile
+    tmp_path = None
     try:
+        # Αντίγραφο σε τοπικό προσωρινό αρχείο: το dbsync._counts ανοίγει με file: URI και αποτυγχάνει σε UNC (\\NAS\…)
+        with tempfile.NamedTemporaryFile(suffix='.db', delete=False) as tmp:
+            tmp_path = tmp.name
+        shutil.copyfile(path, tmp_path)
         current = dbsync._counts(str(DB_PATH)) if DB_PATH.exists() else None
-        return {'ok': True, 'counts': dbsync._counts(path), 'current': current}
+        return {'ok': True, 'counts': dbsync._counts(tmp_path), 'current': current}
     except Exception as e:
         return {'ok': True, 'counts': None, 'current': None, 'note': str(e)}
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 SAFETY_PREFIXES = {'prerestore': 'expvault_prerestore_', 'presync': 'expvault_presync_'}
