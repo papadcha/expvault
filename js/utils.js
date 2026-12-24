@@ -11,6 +11,23 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+// ── ΠΕΔΙΑ ΗΜΕΡΟΜΗΝΙΑΣ: ΕΤΟΣ ΜΕ 2 ΨΗΦΙΑ ──────────────────────────────────────────
+// Στο πεδίο ημερομηνίας, «30» στο έτος γίνεται 0030 (όχι 2030) και περνούσε ως έγκυρη (παρελθοντική) ημερομηνία.
+// Όταν ο χειριστής φύγει από το πεδίο, έτος 1-99 διορθώνεται σε 2000+έτος (π.χ. 30 → 2030) και το λέμε με ένα μήνυμα.
+// Event delegation στο document: καλύπτει όλα τα πεδία ημερομηνίας, και όσα δημιουργούνται αργότερα (modals).
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (!el || el.tagName !== 'INPUT' || el.type !== 'date') return;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(el.value || '');
+  if (!m) return;
+  const y = parseInt(m[1], 10);
+  if (y < 1 || y > 99) return;
+  const fixed = String(2000 + y);
+  el.value = `${fixed}-${m[2]}-${m[3]}`;
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  window._showToast?.(`Το έτος «${String(y).padStart(2, '0')}» διορθώθηκε σε ${fixed}.`, 'warn');
+});
+
 // ── API HELPERS ──────────────────────────────────────────────────────────────
 // Αντί για fetch() → api.call() μέσω IPC
 export async function py(cmd, payload = {}) {
