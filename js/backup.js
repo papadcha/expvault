@@ -231,9 +231,58 @@ export async function bkOrphans() {
   }
 }
 
+// Καθαρισμός παλιών αντιγράφων ασφαλείας που φτιάχνει η ίδια η εφαρμογή (πριν επαναφορά / φόρτωση νεότερης βάσης NAS)
+export async function bkSafetyCopies() {
+  try {
+    const list = await py('list_safety_copies');
+    const keep = 5;
+    const by = k => list.filter(c => c.kind === k);
+    const old = ['prerestore', 'presync'].flatMap(k => by(k).slice(keep));
+    if (!list.length) { alert('Δεν υπάρχουν αντίγραφα ασφαλείας (prerestore / presync).'); return; }
+    const mb = n => (n / 1048576).toFixed(2) + ' MB';
+    if (!old.length) {
+      alert(`Υπάρχουν ${by('prerestore').length} prerestore και ${by('presync').length} presync — όλα μέσα στο όριο των ${keep} ανά είδος. Δεν χρειάζεται καθαρισμός.`);
+      return;
+    }
+    showConfirm(
+      `Αντίγραφα ασφαλείας της εφαρμογής (prerestore: πριν από επαναφορά, presync: πριν από φόρτωση νεότερης βάσης NAS):\n` +
+      `• prerestore: ${by('prerestore').length}   • presync: ${by('presync').length}\n\n` +
+      `Θα διαγραφούν τα ${old.length} παλαιότερα (${mb(old.reduce((s, c) => s + c.size, 0))}) και θα μείνουν τα ${keep} πιο πρόσφατα κάθε είδους.\n` +
+      `Η διαγραφή δεν αναιρείται.`,
+      async () => {
+        try {
+          const r = await py('prune_safety_copies', { keep });
+          alert(`Διαγράφηκαν ${r.deleted.length} αρχεία· έμειναν ${r.kept}.`);
+        } catch (e) { alert('⚠️ ' + e.message); }
+      }
+    );
+  } catch (e) {
+    alert('⚠️ ' + e.message);
+  }
+}
+
+const _BK_LABELS = { ylika: 'υλικά', kiniseis: 'κινήσεις' };
+
 export async function bkRestore(path) {
+  // Πριν την επαναφορά: τι περιέχει το αντίγραφο και τι έχει η τρέχουσα βάση (αν δεν διαβαστεί, συνεχίζει χωρίς αυτά)
+  let preview = null;
+  try { preview = await py('get_restore_preview', { path }); } catch (e) { preview = null; }
+  if (preview && preview.ok === false) { alert('⚠️ ' + (preview.error || 'Το αντίγραφο δεν διαβάζεται.')); return; }
+  let counts = '', warn = '';
+  if (preview && preview.counts) {
+    const row = (o) => Object.keys(o).map(t => `${o[t] ?? '?'} ${_BK_LABELS[t] || t}`).join(', ');
+    counts = `\nΤο αντίγραφο έχει: ${row(preview.counts)}.`;
+    if (preview.current) {
+      counts += `\nΗ τρέχουσα βάση έχει: ${row(preview.current)}.`;
+      const less = Object.keys(preview.counts).filter(t => (preview.current[t] || 0) > 0 && (preview.counts[t] || 0) < preview.current[t]);
+      const empty = Object.keys(preview.counts).filter(t => (preview.current[t] || 0) > 0 && !preview.counts[t]);
+      if (empty.length) warn = `\n\n⚠️ ΠΡΟΣΟΧΗ: το αντίγραφο είναι ΚΕΝΟ (${empty.map(t => _BK_LABELS[t] || t).join(', ')}) ενώ η τρέχουσα βάση έχει δεδομένα. Μάλλον δεν είναι το σωστό αρχείο.`;
+      else if (less.length) warn = `\n\n⚠️ Προσοχή: το αντίγραφο έχει λιγότερα δεδομένα από την τρέχουσα βάση (${less.map(t => _BK_LABELS[t] || t).join(', ')}).`;
+    }
+  }
   showConfirm(
-    `Επαναφορά από αντίγραφο;\n\n${path}\n\nΤα τρέχοντα δεδομένα θα αντικατασταθούν. Η εφαρμογή θα επανεκκινηθεί.`,
+    `Επαναφορά από αντίγραφο;\n\n${path}${counts}${warn}\n\nΤα τρέχοντα δεδομένα θα αντικατασταθούν (πριν γίνει αντίγραφό τους, expvault_prerestore_…db). Η εφαρμογή θα επανεκκινηθεί.\n` +
+    `Αν χρησιμοποιείς κοινή βάση στον NAS: η βάση που επαναφέρεις ανεβαίνει στον NAS ως νέα έκδοση και θα την παραλάβουν οι άλλοι υπολογιστές.`,
     async () => {
       try {
         const r = await py('restore_backup', { path });

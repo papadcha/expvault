@@ -170,6 +170,15 @@ def handle(cmd, payload):
     if cmd == 'get_adeia_file':
         return adeia_files.get(_int_id({'id': payload['adeia_id']}))
 
+    if cmd == 'get_restore_preview':
+        return backup.restore_preview(payload['path'])
+
+    if cmd == 'list_safety_copies':
+        return backup.list_safety_copies()
+
+    if cmd == 'prune_safety_copies':
+        return backup.prune_safety_copies(payload.get('keep', 5))
+
     if cmd == 'list_orphan_adeia_files':
         return adeia_files.list_orphans()
 

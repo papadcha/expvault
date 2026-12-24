@@ -419,6 +419,66 @@ def _validate_sqlite_file(path: str) -> tuple:
         return False, f'Μη έγκυρο αρχείο βάσης SQLite: {e}'
 
 
+def restore_preview(path: str) -> dict:
+    """Πριν την επαναφορά: πλήθη γραμμών (υλικά/κινήσεις) του αντιγράφου και της τρέχουσας βάσης, ώστε ο χειριστής να δει
+    τι θα χάσει. Μόνο ανάγνωση. Για rclone remote δεν κατεβάζεται το αρχείο — χωρίς πλήθη."""
+    if not _is_rclone(path):
+        error = _unreachable_error(path)
+        if error:
+            return {'ok': False, 'error': error}
+    if path not in _known_backup_paths():
+        return {'ok': False, 'error': 'Μη αναγνωρισμένο backup path.'}
+    try:
+        import dbsync
+    except Exception:
+        return {'ok': True, 'counts': None, 'current': None}
+    if _is_rclone(path) or not dbsync.GUARD_TABLES:
+        return {'ok': True, 'counts': None, 'current': None}
+    valid, err = _validate_sqlite_file(path)
+    if not valid:
+        return {'ok': False, 'error': err}
+    try:
+        current = dbsync._counts(str(DB_PATH)) if DB_PATH.exists() else None
+        return {'ok': True, 'counts': dbsync._counts(path), 'current': current}
+    except Exception as e:
+        return {'ok': True, 'counts': None, 'current': None, 'note': str(e)}
+
+
+SAFETY_PREFIXES = {'prerestore': 'expvault_prerestore_', 'presync': 'expvault_presync_'}
+
+
+def list_safety_copies() -> list:
+    """Αντίγραφα ασφαλείας που φτιάχνει η εφαρμογή στο φάκελο δεδομένων πριν επαναφορά (prerestore) ή φόρτωση νεότερης
+    βάσης NAS (presync). Πιο πρόσφατο πρώτο (το όνομα έχει ημερομηνία/ώρα)."""
+    out = []
+    for kind, prefix in SAFETY_PREFIXES.items():
+        for p in sorted(DB_PATH.parent.glob(prefix + '*' + EXT), reverse=True):
+            try:
+                out.append({'kind': kind, 'name': p.name, 'size': p.stat().st_size})
+            except OSError:
+                pass
+    return out
+
+
+def prune_safety_copies(keep: int = 5) -> dict:
+    """Διαγράφει τα παλαιότερα prerestore/presync και κρατά τα `keep` πιο πρόσφατα κάθε είδους. Δεν αγγίζει τίποτα άλλο."""
+    try:
+        keep = max(1, int(keep))
+    except (TypeError, ValueError):
+        keep = 5
+    deleted, kept = [], 0
+    for kind in SAFETY_PREFIXES:
+        files = [c for c in list_safety_copies() if c['kind'] == kind]
+        kept += len(files[:keep])
+        for c in files[keep:]:
+            try:
+                (DB_PATH.parent / c['name']).unlink()
+                deleted.append(c['name'])
+            except OSError:
+                pass
+    return {'deleted': deleted, 'kept': kept}
+
+
 def restore_backup(path: str) -> dict:
     if not _is_rclone(path):
         error = _unreachable_error(path)
@@ -474,7 +534,21 @@ def restore_backup(path: str) -> dict:
                 pass
 
 
+def _db_is_blank() -> bool:
+    """True αν η τρέχουσα βάση είναι κενή (όλοι οι GUARD_TABLES άδειοι) — π.χ. νέα εγκατάσταση πριν τραβήξει τη βάση του NAS."""
+    try:
+        import dbsync          # εδώ (όχι στην κορυφή): το dbsync εισάγει το backup
+        return dbsync._is_blank()
+    except Exception:
+        return False
+
+
 def run_all_backups(reason: str = None) -> dict:
+    if _db_is_blank():
+        # Backup κενής βάσης δεν έχει αξία (και το ετήσιο προστατεύεται για πάντα από το κυλιόμενο όριο)·
+        # το ετήσιο ξαναδοκιμάζει στην επόμενη εκκίνηση, όταν υπάρχουν δεδομένα.
+        return {'ok': False, 'skipped': True, 'blank': True, 'results': [],
+                'error': 'Η βάση είναι κενή — δεν παίρνεται backup.'}
     cfg      = _load()
     paths    = [p for p in cfg.get('paths', []) if p]
     max_keep = cfg.get('max_keep', 30)
