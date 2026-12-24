@@ -39,17 +39,32 @@ def whoami() -> dict:
     return _identity()
 
 
-def _destinations() -> list:
-    """Οι προορισμοί του heartbeat, με σειρά: [τοπικός φάκελος / NAS, rclone remote].
-    Κάθε στοιχείο: {'kind': 'folder'|'rclone', 'base': <διαδρομή>}. Κενές διαδρομές παραλείπονται."""
+def _destinations(data_only: bool = False) -> list:
+    """Οι προορισμοί του heartbeat/δικαιώματος, με σειρά: [τοπικός φάκελος / NAS, rclone remote, ...].
+    Κάθε στοιχείο: {'kind': 'folder'|'rclone', 'base': <διαδρομή>} (+ 'heartbeat_only': True για όσους προέρχονται
+    από τη λίστα `heartbeat_paths`). Κενές διαδρομές παραλείπονται.
+
+    Λίστα `paths`: προορισμοί δεδομένων — backup, συγχρονισμός βάσης, PDF αδειών, ΚΑΙ heartbeat/δικαίωμα.
+    Λίστα `heartbeat_paths`: ΜΟΝΟ heartbeat/δικαίωμα (παρουσία, lease, αιτήματα παράδοσης) — καμία βάση, PDF ή backup.
+    data_only=True επιστρέφει μόνο τους προορισμούς δεδομένων (για dbsync). Όποιος προορισμός υπάρχει και στις δύο
+    λίστες μένει προορισμός δεδομένων."""
     cfg = backup.get_config()
     paths = cfg.get('paths') or ['', '']
     out = []
+    seen = set()
     for p in paths:
         p = (p or '').strip()
         if not p:
             continue
+        seen.add(p)
         out.append({'kind': 'rclone' if backup._is_rclone(p) else 'folder', 'base': p})
+    if not data_only:
+        for p in cfg.get('heartbeat_paths') or []:
+            p = (p or '').strip()
+            if not p or p in seen:
+                continue
+            seen.add(p)
+            out.append({'kind': 'rclone' if backup._is_rclone(p) else 'folder', 'base': p, 'heartbeat_only': True})
     return out
 
 

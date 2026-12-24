@@ -10,6 +10,7 @@ export async function loadBackupPage() {
     const paths = cfg.paths ?? ['', ''];
     document.getElementById('bk-path0').value = paths[0] ?? '';
     document.getElementById('bk-path1').value = paths[1] ?? '';
+    document.getElementById('bk-hbpath').value = (cfg.heartbeat_paths ?? []).join('\n');
     document.getElementById('bk-maxkeep').value = cfg.max_keep ?? 30;
     document.getElementById('bk-onexit').checked = cfg.backup_on_exit !== false;
 
@@ -180,7 +181,8 @@ export async function bkSave() {
   const maxKeep = parseInt(document.getElementById('bk-maxkeep').value) || 30;
   try {
     const backupOnExit = document.getElementById('bk-onexit').checked;
-    await py('save_backup_config', { paths, max_keep: maxKeep, backup_on_exit: backupOnExit });
+    const heartbeat_paths = document.getElementById('bk-hbpath').value.split('\n').map(s => s.trim()).filter(Boolean);
+    await py('save_backup_config', { paths, max_keep: maxKeep, backup_on_exit: backupOnExit, heartbeat_paths });
     alert('Οι ρυθμίσεις αποθηκεύτηκαν.');
     loadBackupPage();
   } catch (e) {

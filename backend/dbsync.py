@@ -82,7 +82,8 @@ def is_dirty() -> bool:
 # ── απομακρυσμένη κατάσταση ─────────────────────────────────────────────────
 
 def _folder_dests() -> list:
-    return [d for d in presence._destinations() if d['kind'] == 'folder']
+    # Μόνο οι προορισμοί δεδομένων (`paths`)· οι `heartbeat_paths` δεν δέχονται βάση ούτε PDF αδειών.
+    return [d for d in presence._destinations(data_only=True) if d['kind'] == 'folder']
 
 
 def _sync_dir(dest) -> Path:

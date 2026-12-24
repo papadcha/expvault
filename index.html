@@ -942,6 +942,17 @@
         <div style="margin-top:5px;font-size:11px;color:var(--muted);">Μορφή: <code>remote:φάκελος</code> — ίδια σύνταξη με rclone</div>
       </div>
 
+      <!-- Προορισμοί ΜΟΝΟ για heartbeat/δικαίωμα (π.χ. δεύτερος NAS) -->
+      <div style="margin-bottom:22px;">
+        <label style="display:block;font-size:13px;font-weight:600;color:var(--navy2);margin-bottom:6px;">
+          Μόνο παρουσία / δικαίωμα καταχώρησης
+          <span style="font-weight:400;color:var(--muted);"> — π.χ. δεύτερος NAS (ένας φάκελος ανά γραμμή)</span>
+        </label>
+        <textarea id="bk-hbpath" rows="2" placeholder="π.χ. \\NAS2\expvaultplus"
+          style="width:100%;box-sizing:border-box;padding:8px 12px;background:var(--card);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text);font-size:13px;font-family:inherit;resize:vertical;"></textarea>
+        <div style="margin-top:5px;font-size:11px;color:var(--muted);">Εδώ γράφονται <b>μόνο</b> τα μικρά αρχεία παρουσίας και δικαιώματος. <b>Δεν</b> γίνεται backup, ούτε αποθήκευση της βάσης ή των PDF αδειών.</div>
+      </div>
+
       <!-- Ρυθμίσεις -->
       <div style="margin-bottom:22px;display:flex;align-items:center;gap:16px;">
         <label style="font-size:13px;color:var(--navy2);font-weight:600;">Διατήρηση τελευταίων</label>

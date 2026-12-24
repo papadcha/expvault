@@ -552,7 +552,8 @@ def handle(cmd, payload):
         return backup.get_config()
 
     if cmd == 'save_backup_config':
-        return backup.save_config(payload['paths'], payload.get('max_keep', 30), payload.get('backup_on_exit'))
+        return backup.save_config(payload['paths'], payload.get('max_keep', 30), payload.get('backup_on_exit'),
+                                  payload.get('heartbeat_paths'))
 
     if cmd == 'run_backup':
         return backup.run_all_backups()
