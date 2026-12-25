@@ -174,4 +174,21 @@ heartbeat** (χωρίς δεδομένα, χωρίς βάση, χωρίς PDF α
       `python -m pip` και ενδεχομένως `py -3.15`, ώστε το Python που χτίζει το `bridge.exe` να μην εξαρτάται
       από το PATH. Το ίδιο ισχύει και για το `v2`.
 
+## 4. Μελλοντικά — κοινό δημόσιο repo δημοσιεύσεων και private repos κώδικα (απόφαση 2026-12-25, **σε επόμενη μεγάλη έκδοση**)
+
+Σκοπός: τα repos κώδικα (ExpVault, lab-galatista, InvoiceBook) να μπορούν να γίνουν **private** χωρίς να χαθούν οι ενημερώσεις των εγκατεστημένων εφαρμογών. Σήμερα το ExpVault και το lab-galatista τραβούν δεδομένα από το GitHub χωρίς token· σε private repo θα έπαιρναν 404.
+
+Τι εξαρτάται σήμερα από public repo:
+- ExpVault: `version-check.js` (`raw.githubusercontent.com/<repo>/main/allowed-versions*.json`), `main.js` (`api.github.com/repos/.../releases/latest`), `electron-updater` μέσω `package.json` → `build.publish` (μόνο εγκαταστάσεις 1.x, πριν το 1.2.0).
+- lab-galatista: `modules/update-check.js` (`raw.githubusercontent.com/.../master/allowed-versions-v2.json` + σύνδεσμος σε σελίδα Release).
+- InvoiceBook: **καμία εξάρτηση** — μπορεί να γίνει private οποιαδήποτε στιγμή.
+
+Σχέδιο:
+- [ ] Νέο **δημόσιο repo μόνο για δημοσιεύσεις** (π.χ. `releases`): `allowed-versions-<project>.json` ανά project + GitHub Releases με installers/`latest.yml`. Κανένας κώδικας ή μυστικό.
+- [ ] Αλλαγή των URL στα `version-check.js` / `main.js` (ExpVault), `update-check.js` (lab-galatista) και του `publish` στο `package.json`, ώστε να δείχνουν στο νέο repo.
+- [ ] **Μεταβατική έκδοση:** πρώτα βγαίνει έκδοση που ψάχνει το νέο repo, ενώ το παλιό repo κώδικα μένει **public** και συνεχίζει να σερβίρει τα `allowed-versions*.json` που οδηγούν σε αυτήν· μόλις την πάρουν όλοι οι υπολογιστές, το repo κώδικα γίνεται private. Οι ήδη εγκατεστημένες εφαρμογές έχουν το παλιό URL μέσα στο .exe.
+- [ ] Το `main` (1.x) είναι παγωμένο και δεν θα ξαναβγεί έκδοση, άρα οι εγκαταστάσεις του με `electron-updater` δεν θα μάθουν το νέο URL — να επιβεβαιωθεί ότι δεν υπάρχουν ή να γίνει χειροκίνητη ενημέρωση πριν το private.
+- [ ] Το token Issues (`github-token.json`, αναφορά προβλημάτων) δεν δουλεύει για χρήστες χωρίς πρόσβαση σε private repo — να αποφασιστεί πού θα πηγαίνουν οι αναφορές (π.χ. στο repo δημοσιεύσεων).
+- Κανόνας: δεν γράφονται στο repo διευθύνσεις, ονόματα λογαριασμών ή κωδικοί NAS (δημόσιο repo)· ισχύει και για το νέο repo.
+
 Ολοκληρωμένα items στο [`DONE-v2.md`](DONE-v2.md).
