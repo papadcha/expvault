@@ -206,7 +206,20 @@ def check() -> dict:
     if remote_v > local_v:
         return {'status': 'conflict' if dirty else 'remote_newer', 'dirty': dirty,
                 'pending': dirty, **info}
-    return {'status': 'in_sync', 'dirty': dirty, 'pending': dirty, **info}
+    # Προορισμός που απαντά αλλά έχει παλαιότερη (ή καθόλου) βάση από την καλύτερη: έμεινε πίσω (π.χ. ήταν εκτός
+    # όταν ανέβηκε η τελευταία έκδοση). Θεωρείται εκκρεμές ανέβασμα, ώστε ο κάτοχος να τον ενημερώσει·
+    # αλλιώς ένας άλλος υπολογιστής που βασίζεται σε αυτόν θα έβλεπε παλιά βάση.
+    lagging = []
+    for d, r in reads:
+        if not r['ok']:
+            continue
+        s = r.get('state')
+        v = (s or {}).get('version', 0)
+        if v < remote_v:
+            lagging.append({'destination': d['base'], 'version': v})
+    if lagging:
+        info['lagging'] = lagging
+    return {'status': 'in_sync', 'dirty': dirty, 'pending': dirty or bool(lagging), **info}
 
 
 def pull(force: bool = False) -> dict:

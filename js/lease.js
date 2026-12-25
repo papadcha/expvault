@@ -149,6 +149,15 @@ function _render(st) {
     }
   }
 
+  // Προορισμός δεδομένων που απαντά αλλά έχει παλιά βάση (έμεινε πίσω)· ο κάτοχος τον ενημερώνει στον επόμενο κύκλο
+  if (st && st.can_write && st.sync && Array.isArray(st.sync.lagging) && st.sync.lagging.length) {
+    for (const l of st.sync.lagging) {
+      rows.push(_row(
+        `🔄 <b>Ο προορισμός «${escapeHtml(_shortDest(l.destination))}» δεν έχει την τελευταία βάση</b> ` +
+        `(έχει έκδοση ${l.version}, η τρέχουσα είναι ${st.sync.remote_version}). Θα ενημερωθεί αυτόματα στον επόμενο κύκλο.`));
+    }
+  }
+
   // Προορισμός που δεν απαντά ενώ άλλος απαντά (η εργασία συνεχίζεται, αλλά κάτι δεν δουλεύει)
   if (st && st.mode !== 'disabled') {
     _refreshHbPaths();
