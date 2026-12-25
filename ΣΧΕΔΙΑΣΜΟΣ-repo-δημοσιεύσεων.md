@@ -13,7 +13,7 @@
 |---|---|---|
 | ExpVault / ExpVault+ | public | `version-check.js`: `raw.githubusercontent.com/<repo>/main/allowed-versions.json` και `/v2/allowed-versions-v2.json`· `main.js`: `api.github.com/repos/<repo>/releases/latest`· `electron-updater` μέσω `package.json` → `build.publish` (μόνο εγκαταστάσεις 1.x πριν το 1.2.0). Αναφορές προβλημάτων με token μόνο-Issues (`github-token.json`, gitignored). |
 | lab-galatista | public | `modules/update-check.js`: `raw.githubusercontent.com/<repo>/master/allowed-versions-v2.json` + σύνδεσμος στη σελίδα Release. Κανένα `electron-updater` (`--publish never`). Αναφορές προβλημάτων με token (`modules/problem-report.js`). |
-| InvoiceBook | public | **Καμία εξάρτηση** (`--publish never`, χωρίς updater/έλεγχο εκδόσεων). Μπορεί να γίνει private οποιαδήποτε στιγμή. |
+| InvoiceBook | public | Από την **0.2.0**: `electron-updater` (`main.js` `setupAutoUpdater()`, έλεγχος ανά 4 ώρες) με `package.json` → `build.publish` στα GitHub Releases του δημόσιου repo. (Το τοπικό αντίγραφο παλιότερου checkout δεν το έδειχνε — να ελέγχεται πάντα το `origin`.) |
 | intake-tool, report-tool, aimusix | private | Δεν συμμετέχουν. |
 
 Σε private repo τα παραπάνω δίνουν 404 → οι εφαρμογές δεν βλέπουν ενημερώσεις ούτε ανακοινώσεις, χωρίς κανένα μήνυμα σφάλματος.
@@ -45,7 +45,9 @@
 - Προσοχή: υπάρχει και branch `v1-maintenance`· οι 1.x εγκαταστάσεις έχουν το παλιό URL.
 
 **InvoiceBook**
-- Καμία αλλαγή κώδικα. Μόνο: να γίνει private όταν το αποφασίσει ο χειριστής (ανεξάρτητα από τα υπόλοιπα).
+- `package.json` → `build.publish`: `owner`/`repo` του νέου repo δημοσιεύσεων (το `electron-updater` ψάχνει εκεί `latest.yml` και installer).
+- Ίδια μεταβατική έκδοση με τα άλλα (§5): οι εγκατεστημένες 0.2.x έχουν το παλιό repo μέσα στο .exe.
+- Δεν έχει δικό του `allowed-versions`· δεν χρειάζεται αλλαγή στον έλεγχο εκδόσεων.
 
 ## 5. Μετάβαση (η παγίδα: το URL είναι μέσα στο .exe)
 

@@ -183,7 +183,7 @@ heartbeat** (χωρίς δεδομένα, χωρίς βάση, χωρίς PDF α
 Τι εξαρτάται σήμερα από public repo:
 - ExpVault: `version-check.js` (`raw.githubusercontent.com/<repo>/main/allowed-versions*.json`), `main.js` (`api.github.com/repos/.../releases/latest`), `electron-updater` μέσω `package.json` → `build.publish` (μόνο εγκαταστάσεις 1.x, πριν το 1.2.0).
 - lab-galatista: `modules/update-check.js` (`raw.githubusercontent.com/.../master/allowed-versions-v2.json` + σύνδεσμος σε σελίδα Release).
-- InvoiceBook: **καμία εξάρτηση** — μπορεί να γίνει private οποιαδήποτε στιγμή.
+- InvoiceBook (από την 0.2.0): `electron-updater` με `build.publish` στα GitHub Releases του δημόσιου repo — χρειάζεται κι αυτό τη μεταβατική έκδοση.
 
 Σχέδιο:
 - [ ] Νέο **δημόσιο repo μόνο για δημοσιεύσεις** (π.χ. `releases`): `allowed-versions-<project>.json` ανά project + GitHub Releases με installers/`latest.yml`. Κανένας κώδικας ή μυστικό.
