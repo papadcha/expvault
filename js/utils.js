@@ -25,7 +25,7 @@ document.addEventListener('focusout', (e) => {
   const fixed = String(2000 + y);
   el.value = `${fixed}-${m[2]}-${m[3]}`;
   el.dispatchEvent(new Event('change', { bubbles: true }));
-  window._showToast?.(`Το έτος «${String(y).padStart(2, '0')}» διορθώθηκε σε ${fixed}.`, 'warn');
+  window._showToast?.(`Το έτος «${String(y).padStart(2, '0')}» διορθώθηκε σε ${fixed}.`, 'warn', 6000);
 });
 
 // ── API HELPERS ──────────────────────────────────────────────────────────────
