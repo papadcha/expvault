@@ -647,13 +647,29 @@ function createSplashWindow() {
 
 app.commandLine.appendSwitch('lang', 'el');
 
-app.whenReady().then(() => {
-  setupIPC();
-  startBridge();
-  startPresenceHeartbeat();
-  createSplashWindow();
-  createWindow();
-});
+// Μία εμφάνιση της εφαρμογής ανά φάκελο δεδομένων: δύο εφαρμογές πάνω στην ίδια βάση θα έτρεχαν δύο bridges
+// στο ίδιο SQLite και θα έπαιρναν και οι δύο το δικαίωμα καταχώρησης (ίδιο όνομα υπολογιστή/χρήστη).
+// Το κλείδωμα του Electron είναι ανά userData, άρα εφαρμογές με διαφορετικό --user-data-dir (δοκιμές) δεν επηρεάζονται.
+// Η δεύτερη εμφάνιση κλείνει αμέσως και φέρνει μπροστά το παράθυρο της πρώτης.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(() => {
+    setupIPC();
+    startBridge();
+    startPresenceHeartbeat();
+    createSplashWindow();
+    createWindow();
+  });
+}
 
 app.on('window-all-closed', () => {
   if (presenceInterval) clearInterval(presenceInterval);
