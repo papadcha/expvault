@@ -77,6 +77,7 @@
   - η τρέχουσα δημοσιευμένη έκδοση και η εγκατεστημένη κάθε project (ώστε να μη μείνει υπολογιστής πίσω πριν από αλλαγή URL ή visibility)·
   - ότι τα `allowed-versions/<project>*.json` του repo δημοσιεύσεων αντιστοιχούν στα Releases που υπάρχουν πραγματικά (όνομα αρχείου, tag, `latest.yml`)·
   - τα κοινά αντίγραφα κώδικα (`lease.py`, `presence.py`, `dbsync.py` ανάμεσα σε ExpVault και InvoiceBook) να μένουν συγχρονισμένα, και τυχόν αλλαγή να περνά και στο άλλο repo·
+  - οι **εξαρτήσεις** κάθε project (Electron, `electron-builder`, `electron-updater`, rclone, Python/PyInstaller και οι βιβλιοθήκες του bridge όπως reportlab/pypdf): να καταγράφονται οι εκδόσεις σε όλα τα projects και να ελέγχεται ότι δεν αποκλίνουν χωρίς λόγο· ιδιαίτερα ό,τι επηρεάζει τη δημοσίευση/ενημέρωση (`electron-updater`, `electron-builder`, μορφή `latest.yml`) και ό,τι είναι κοινός κώδικας (rclone για heartbeat/lease, Python του `bridge.exe`)·
   - όσο υπάρχει η μετάβαση (§5), ότι δημοσιεύεται και στα δύο repos.
   Το βήμα αυτό να μπει και στο `RELEASE-CHECKLIST-v3.md` όταν υλοποιηθεί το σχέδιο.
 - Το έγγραφο ενημερώνεται εδώ (ExpVault `v3`) και ανακοινώνεται με σύντομη ενότητα στα TODO των άλλων δύο repos.
