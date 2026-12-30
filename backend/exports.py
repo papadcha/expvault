@@ -1899,7 +1899,7 @@ def export_lista_agores(kiniseis: list, apo_label: str, eos_label: str) -> bytes
                 ws.column_dimensions[get_column_letter(ci)].width = 13
 
     ws.row_dimensions[2].height = 20
-    ws.row_dimensions[3].height = 36
+    ws.row_dimensions[3].height = 54   # χωράει 4 γραμμές (όνομα σε 3 + μονάδα)
 
     # ── Data (from row 4) ─────────────────────────────────────────────────────────
     ri    = 4
@@ -2005,6 +2005,18 @@ def export_lista_agores(kiniseis: list, apo_label: str, eos_label: str) -> bytes
 
     # Γενικό σύνολο
     ri = write_total(ri, 'ΓΕΝΙΚΟ ΣΥΝΟΛΟ', grand, GRAND, "FFFFFF", 10, brd, 18)
+
+    # Συγχωνευμένα κελιά: το openpyxl δίνει περίγραμμα μόνο στο πάνω-αριστερά κελί —
+    # επεκτείνουμε τις πλευρές του σε όλη την περίμετρο της περιοχής.
+    for mr in ws.merged_cells.ranges:
+        b0 = ws.cell(row=mr.min_row, column=mr.min_col).border
+        for rr in range(mr.min_row, mr.max_row + 1):
+            for cc in range(mr.min_col, mr.max_col + 1):
+                ws.cell(row=rr, column=cc).border = Border(
+                    left=b0.left   if cc == mr.min_col else None,
+                    right=b0.right if cc == mr.max_col else None,
+                    top=b0.top     if rr == mr.min_row else None,
+                    bottom=b0.bottom if rr == mr.max_row else None)
 
     ws.freeze_panes = 'A4'
 
