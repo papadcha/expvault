@@ -46,7 +46,7 @@ let page = null;
 
 async function launch() {
   if (mode === 'installed') {
-    const exePath = 'C:/Program Files/ExpVault/ExpVault.exe';
+    const exePath = 'C:/Program Files/ExpVault+/ExpVault+.exe';
     if (!fs.existsSync(exePath)) throw new Error(`δεν βρέθηκε: ${exePath}`);
     app = await electron.launch({ executablePath: exePath, args: [], timeout: 30_000 });
   } else if (mode === 'unpacked') {

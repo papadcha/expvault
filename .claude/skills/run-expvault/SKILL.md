@@ -15,8 +15,8 @@ node .claude/skills/run-expvault/driver.mjs dev|installed '<JSON array εντο�
 
 - `dev` — ανοίγει από το repo (`node_modules/electron` + `.`), χρησιμοποιεί
   τη dev βάση (`backend/expvault.db`).
-- `installed` — ανοίγει το πραγματικό `C:\Program Files\ExpVault\ExpVault.exe`,
-  χρησιμοποιεί την πραγματική βάση χρήστη (`%APPDATA%\expvault\expvault.db`).
+- `installed` — ανοίγει το πραγματικό `C:\Program Files\ExpVault+\ExpVault+.exe`,
+  χρησιμοποιεί την πραγματική βάση χρήστη (`%APPDATA%\expvaultplus\expvault.db`).
   Οποιαδήποτε αλλαγή δεδομένων εδώ είναι ΠΡΑΓΜΑΤΙΚΗ — καθάρισε ό,τι test
   δεδομένα προσθέσεις (βλ. παράδειγμα Ελέγχου Άδειας παρακάτω, `set_adeia_katigoria`
   αλλά με reversible actions· generic πρόσθεσε/διάγραψε μέσω `add_*`/`delete_*`).

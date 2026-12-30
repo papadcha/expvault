@@ -28,8 +28,8 @@ There is no lint script and no JS unit test framework. The two verification mech
   PyInstaller excludes change, or after touching `backend/exports.py`.
 - The `run-expvault` Claude Code skill (`.claude/skills/run-expvault/driver.mjs`) — drives the real
   Electron app via `playwright-core`'s `_electron`, either `dev` (repo + `backend/expvault.db`) or
-  `installed` (the packaged exe at `C:\Program Files\ExpVault`, using the **real** user database at
-  `%APPDATA%\expvault\expvault.db`). Use it for any UI-behavior verification instead of guessing
+  `installed` (the packaged exe at `C:\Program Files\ExpVault+`, using the **real** user database at
+  `%APPDATA%\expvaultplus\expvault.db`). Use it for any UI-behavior verification instead of guessing
   from source. In `installed` mode, any add/update you do is against real data — clean it up in the
   same session (matching `add_*` calls with `delete_*`).
 
@@ -63,7 +63,7 @@ backend/bridge.py  →  backend/database.py (sqlite3)  →  expvault.db
 - **Data dir resolution**: `bridge.py` always overrides `database.DB_NAME` to an **absolute** path
   built from `EXPVAULT_DATA_DIR` (never relies on CWD). Dev mode: `main.js` sets this to
   `backend/` next to `bridge.py`, so the dev DB is `backend/expvault.db`. Packaged: it's
-  `app.getPath('userData')`, i.e. `%APPDATA%\expvault\expvault.db` on Windows.
+  `app.getPath('userData')`, i.e. `%APPDATA%\expvaultplus\expvault.db` on Windows.
 - **Page routing**: no client-side router — `index.html` has one `.page` div per screen, toggled by
   `.active` class; `onPageLoad(page)` (bottom of `index.html`'s inline `<script type="module">`)
   is the dispatch table that triggers each page's initial data load.
