@@ -11,7 +11,7 @@ export function parseVersionsMd(text) {
   const entries = [];
   let current = null;
   const headerRe = /^v(\d+\.\d+\.\d+)\s+—\s+(\S+)(?:\s+\[(.+?)\])?\s*$/;
-  const bulletRe = /^[Α-Ωα-ωA-Za-z][\wΑ-Ωα-ω]*(?:\s*\([^)]*\))?:\s/;
+  const bulletRe = /^[Α-ΩΆ-Ώα-ωά-ώA-Za-z][\wΑ-ΩΆ-Ώα-ωά-ώ]*(?:\s*\([^)]*\))?:\s/;   // και τονισμένα (Νέο:, Διόρθωση:)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const m = line.match(headerRe);
