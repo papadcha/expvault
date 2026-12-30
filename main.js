@@ -562,9 +562,8 @@ function createWindow() {
         }
         if (releaseError) {
           console.error('[Lease] το δικαίωμα ΔΕΝ αφέθηκε:', releaseError);
-          mainWindow.webContents.send('backup-progress', 'error',
-            'Η βάση δεν ανέβηκε στον NAS — το δικαίωμα καταχώρησης παραμένει σε εσένα (θα ανέβει στο επόμενο άνοιγμα).');
-          await new Promise(r => setTimeout(r, 4000));
+          mainWindow.webContents.send('backup-progress', 'error', closeReleaseMessage(releaseError));
+          await new Promise(r => setTimeout(r, 7000));
         }
       }
 
@@ -577,6 +576,20 @@ function createWindow() {
     mainWindow = null;
     if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
   });
+}
+
+// Μήνυμα όταν στο κλείσιμο δεν αφέθηκε το δικαίωμα: λέει ΤΟΝ ΛΟΓΟ και τι να κάνει ο χειριστής
+// (σύγκρουση με νεότερη βάση ≠ NAS που δεν απαντά· σε κάθε περίπτωση οι αλλαγές είναι μόνο εδώ).
+function closeReleaseMessage(reason) {
+  const text = String(reason || '');
+  if (/σύγκρουση/.test(text)) {
+    return 'Το δικαίωμα καταχώρησης ΔΕΝ αφέθηκε: υπάρχει νεότερη βάση στον NAS (σύγκρουση) και η βάση αυτού του υπολογιστή δεν ανέβηκε. ' +
+           'Στο επόμενο άνοιγμα θα ζητηθεί να επιλέξεις· η τοπική βάση κρατιέται ως αντίγραφο. Μην καταχωρείς από άλλον υπολογιστή μέχρι τότε.';
+  }
+  let why = text.replace(/^.*το δικαίωμα δεν αφέθηκε:\s*/, '').trim();
+  if (/^Η βάση δεν ανέβηκε στον NAS\.?$/.test(why)) why = '';
+  return 'Η βάση ΔΕΝ ανέβηκε στον NAS' + (why ? ` (${why})` : '') + ' και το δικαίωμα καταχώρησης παραμένει σε εσένα. ' +
+         'Οι αλλαγές σου είναι μόνο σε αυτόν τον υπολογιστή — άνοιξε ξανά την εφαρμογή όταν επανέλθει ο NAS και μην καταχωρείς από άλλον υπολογιστή πριν.';
 }
 
 // Μόνο μία άδεια είναι σε ισχύ κάθε φορά — ίδια λογική με το js/adeies.js

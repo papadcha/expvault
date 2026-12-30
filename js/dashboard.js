@@ -76,5 +76,5 @@ export async function loadApothemates() {
       <td class="text-right ${cls}">${yp.toFixed(3)}</td>
       <td class="text-center">${badge}</td>
     </tr>`;
-  }).join('') : '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">Δεν υπάρχουν υλικά</td></tr>';
+  }).join('') : '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">Δεν υπάρχουν ακόμα κινήσεις — εδώ εμφανίζονται μόνο τα υλικά που έχουν κινήσεις. Ο κατάλογος υλικών είναι στα «Είδη Εκρηκτικών».</td></tr>';
 }
