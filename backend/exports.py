@@ -1805,16 +1805,19 @@ def export_lista_agores(kiniseis: list, apo_label: str, eos_label: str) -> bytes
 
     rows = sorted(rows_dict.values(), key=lambda r: (r['imerominia'], r['parstatiko']))
 
-    # Ομαδοποίηση ανά άδεια (consecutive)
+    # Ομαδοποίηση ανά άδεια (consecutive) — νέα ομάδα και όταν αλλάζει το έτος
+    def _year(r):
+        return (r['imerominia'] or '')[:4]
+
     groups = []
-    cur_adeia, cur_group = None, []
+    cur_adeia, cur_year, cur_group = None, None, []
     for row in rows:
-        if row['adeia'] != cur_adeia:
-            if cur_group:
-                groups.append((cur_adeia, cur_group))
-            cur_adeia, cur_group = row['adeia'], [row]
-        else:
-            cur_group.append(row)
+        if cur_group and (row['adeia'] != cur_adeia or _year(row) != cur_year):
+            groups.append((cur_adeia, cur_group))
+            cur_group = []
+        if not cur_group:
+            cur_adeia, cur_year = row['adeia'], _year(row)
+        cur_group.append(row)
     if cur_group:
         groups.append((cur_adeia, cur_group))
 
@@ -1903,8 +1906,33 @@ def export_lista_agores(kiniseis: list, apo_label: str, eos_label: str) -> bytes
     aa    = 0
     grand = {yid: 0.0 for yid, _ in vo}
 
-    for adeia_num, adeia_rows in groups:
+    def write_total(r, label, sums, bg, fg, sz, border, height):
+        ws.merge_cells(f'A{r}:D{r}')
+        c = ws.cell(row=r, column=1, value=label)
+        c.fill = PatternFill("solid", fgColor=bg)
+        c.font = Font(name=FONT, bold=True, color=fg, size=sz)
+        c.alignment = Alignment(horizontal='right', vertical='center')
+        c.border = border
+        for ci in range(2, 5):
+            ws.cell(row=r, column=ci).fill   = PatternFill("solid", fgColor=bg)
+            ws.cell(row=r, column=ci).border = border
+        for col_idx, (yid, _) in enumerate(vo, 5):
+            v = sums[yid] or None
+            c = ws.cell(row=r, column=col_idx, value=fmt_num(v) if v else '')
+            c.fill      = PatternFill("solid", fgColor=bg)
+            c.font      = Font(name=FONT, bold=True, color=fg, size=sz)
+            c.alignment = Alignment(horizontal='right', vertical='center')
+            c.border    = border
+        ws.row_dimensions[r].height = height
+        return r + 1
+
+    year_summary = []
+    adeia_totals = OrderedDict()   # σύνολο ανά άδεια για όλη την περίοδο
+    year_sums = {yid: 0.0 for yid, _ in vo}
+
+    for gi, (adeia_num, adeia_rows) in enumerate(groups):
         adeia_lbl = adeia_num if adeia_num else '(χωρίς άδεια)'
+        year_lbl  = _year(adeia_rows[0])
 
         # Άδεια header
         ws.merge_cells(f'A{ri}:{TC}{ri}')
@@ -1944,48 +1972,39 @@ def export_lista_agores(kiniseis: list, apo_label: str, eos_label: str) -> bytes
             ws.row_dimensions[ri].height = 14
             ri += 1
 
-        # Υποσύνολο άδειας
-        ws.merge_cells(f'A{ri}:D{ri}')
-        cell = ws.cell(row=ri, column=1, value=f'Υποσύνολο Άδεια {adeia_lbl}')
-        cell.fill = PatternFill("solid", fgColor=LBLU)
-        cell.font = Font(name=FONT, bold=True, color=NAVY, size=9)
-        cell.alignment = Alignment(horizontal='right', vertical='center')
-        cell.border = brd_sub
-        for ci in range(2, 5):
-            ws.cell(row=ri, column=ci).fill   = PatternFill("solid", fgColor=LBLU)
-            ws.cell(row=ri, column=ci).border = brd_sub
+        # Υποσύνολο άδειας (πάντα, στη θέση του)
+        ri = write_total(ri, f'Υποσύνολο Άδεια {adeia_lbl}', adeia_sums,
+                         LBLU, NAVY, 9, brd_sub, 15)
+        tot = adeia_totals.setdefault(adeia_lbl, {yid: 0.0 for yid, _ in vo})
+        for yid in year_sums:
+            year_sums[yid] += adeia_sums[yid]
+            tot[yid] += adeia_sums[yid]
 
-        for col_idx, (yid, _) in enumerate(vo, 5):
-            v    = adeia_sums[yid] or None
-            cell = ws.cell(row=ri, column=col_idx, value=fmt_num(v) if v else '')
-            cell.fill      = PatternFill("solid", fgColor=LBLU)
-            cell.font      = Font(name=FONT, bold=True, color=NAVY, size=9)
-            cell.alignment = Alignment(horizontal='right', vertical='center')
-            cell.border    = brd_sub
+        # Υποσύνολο έτους: όταν η επόμενη ομάδα είναι άλλου έτους ή δεν υπάρχει άλλη
+        nxt = groups[gi + 1] if gi + 1 < len(groups) else None
+        if nxt is None or _year(nxt[1][0]) != year_lbl:
+            ri = write_total(ri, f'Υποσύνολο έτους {year_lbl}', year_sums,
+                             "9DC3E6", NAVY, 9, brd_sub, 16)
+            year_summary.append((f'Έτος {year_lbl}', dict(year_sums)))
+            year_sums = {yid: 0.0 for yid, _ in vo}
 
-        ws.row_dimensions[ri].height = 15
-        ri += 1
+    # ── Συγκεντρωτικά: σύνολο ανά άδεια (όλη η περίοδος), ανά έτος ───────────────
+    ws.merge_cells(f'A{ri}:{TC}{ri}')
+    cell = ws.cell(row=ri, column=1, value='ΣΥΝΟΨΗ')
+    cell.fill = PatternFill("solid", fgColor=ADEIA)
+    cell.font = Font(name=FONT, bold=True, color="FFFFFF", size=9)
+    cell.alignment = Alignment(horizontal='left', vertical='center', indent=1)
+    cell.border = brd
+    ws.row_dimensions[ri].height = 16
+    ri += 1
+    for lbl, sums in adeia_totals.items():
+        ri = write_total(ri, f'ΣΥΝΟΛΟ Άδεια {lbl} (όλη η περίοδος)', sums,
+                         "9DC3E6", NAVY, 9, brd_sub, 15)
+    for lbl, sums in year_summary:
+        ri = write_total(ri, lbl, sums, "9DC3E6", NAVY, 9, brd_sub, 15)
 
     # Γενικό σύνολο
-    ws.merge_cells(f'A{ri}:D{ri}')
-    cell = ws.cell(row=ri, column=1, value='ΓΕΝΙΚΟ ΣΥΝΟΛΟ')
-    cell.fill      = PatternFill("solid", fgColor=GRAND)
-    cell.font      = Font(name=FONT, bold=True, color="FFFFFF", size=10)
-    cell.alignment = Alignment(horizontal='right', vertical='center')
-    cell.border    = brd
-    for ci in range(2, 5):
-        ws.cell(row=ri, column=ci).fill   = PatternFill("solid", fgColor=GRAND)
-        ws.cell(row=ri, column=ci).border = brd
-
-    for col_idx, (yid, _) in enumerate(vo, 5):
-        v    = grand[yid] or None
-        cell = ws.cell(row=ri, column=col_idx, value=fmt_num(v) if v else '')
-        cell.fill      = PatternFill("solid", fgColor=GRAND)
-        cell.font      = Font(name=FONT, bold=True, color="FFFFFF", size=10)
-        cell.alignment = Alignment(horizontal='right', vertical='center')
-        cell.border    = brd
-
-    ws.row_dimensions[ri].height = 18
+    ri = write_total(ri, 'ΓΕΝΙΚΟ ΣΥΝΟΛΟ', grand, GRAND, "FFFFFF", 10, brd, 18)
 
     ws.freeze_panes = 'A4'
 
